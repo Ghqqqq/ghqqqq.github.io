@@ -1,0 +1,55 @@
+---
+interface Props {
+	id: string;
+	steps: string[];
+	command: string;
+	note?: string;
+	prompt?: string;
+}
+const { id, steps, command, note, prompt } = Astro.props;
+---
+<div class="fm-notes-layout" data-procedure>
+	<p class="fm-margin-label">Before you begin<br /><a href="#spec-title">Check requirements ↑</a></p>
+	<div>
+		<ol class="fm-numbered-notes fm-install-steps">
+			{steps.map((step, index) => <li><span>{String(index + 1).padStart(2, "0")}</span><div><p>{step}</p>
+				{index === 0 && <>
+					<div class="fm-command">
+						<div class="fm-command-header"><span>Terminal / npm</span><button type="button" data-copy-command aria-describedby={`${id}-copy-status`}>Copy</button></div>
+						<pre><code data-command>{command}</code></pre>
+					</div>
+					<p id={`${id}-copy-status`} class="fm-copy-status" data-copy-status role="status" aria-live="polite" />
+					{note && <p class="fm-install-note">{note}</p>}
+				</>}
+			</div></li>)}
+		</ol>
+		{prompt && <details class="fm-install-alternative"><summary>Or, ask Codex to install it <span aria-hidden="true">+</span></summary><p>Give Codex this instruction in a terminal:</p><blockquote>{prompt}</blockquote></details>}
+	</div>
+</div>
+<script>
+	for (const procedure of document.querySelectorAll<HTMLElement>("[data-procedure]")) {
+		const button = procedure.querySelector<HTMLButtonElement>("[data-copy-command]");
+		const command = procedure.querySelector<HTMLElement>("[data-command]");
+		const status = procedure.querySelector<HTMLElement>("[data-copy-status]");
+		if (!button || !command || !status) continue;
+		button.addEventListener("click", async () => {
+			button.disabled = true;
+			try {
+				if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+				await navigator.clipboard.writeText(command.textContent ?? "");
+				button.textContent = "Copied";
+				status.textContent = "Command copied to clipboard.";
+			} catch {
+				const selection = window.getSelection();
+				const range = document.createRange();
+				range.selectNodeContents(command);
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+				button.textContent = "Try again";
+				status.textContent = "Copy unavailable. The command is selected; copy it manually.";
+			} finally {
+				button.disabled = false;
+			}
+		});
+	}
+</script>

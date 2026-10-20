@@ -130,17 +130,33 @@ const projects = defineCollection({
 	schema: ({ image }) =>
 		z.object({
 			title: z.string(),
+			titleLines: z
+				.array(z.object({ text: z.string(), italic: z.boolean().optional() }))
+				.optional(),
+			tagline: z.string(),
+			kind: z.string(),
 			description: z.string(),
+			summary: z.string(),
 			date: z.coerce.date(),
 			image: image().optional(),
-			link: z.string().url().optional(),
-			info: z.array(
+			thumbnail: image().optional(),
+			thumbnailAlt: z.string().optional(),
+			thumbnailCaption: z.string().optional(),
+			screenshots: z.enum(["codex-overleaf"]).optional(),
+			github: z
+				.string()
+				.regex(/^[\w.-]+\/[\w.-]+$/)
+				.optional(),
+			status: z.object({ value: z.string(), label: z.string() }),
+			spec: z.array(
 				z.object({
-					text: z.string(),
-					icon: z.union([lucideIconSchema, simpleIconSchema]),
-					link: z.string().url().optional(),
+					label: z.string(),
+					value: z.string(),
+					href: z.string().url().optional(),
+					note: z.string().optional(),
 				}),
 			),
+			links: z.array(z.object({ label: z.string(), href: z.string().url() })),
 		}),
 });
 

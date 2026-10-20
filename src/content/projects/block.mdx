@@ -1,20 +1,37 @@
 ---
 title: "BLOCK"
+tagline: "From character concepts to Minecraft-ready skins."
+kind: "A character-to-skin pipeline"
 date: 2026-03-05
 description: "An open-source bi-stage MLLM character-to-skin pipeline for Minecraft."
+summary: "The system first synthesizes structured preview images and then converts them into valid skin atlases with a deterministic decoder."
 image: "../assets/block-overview-figure-2.png"
-link: "https://arxiv.org/abs/2603.03964"
-info:
-  - text: "Paper"
-    icon:
-      type: "lucide"
-      name: "file-text"
-    link: "https://arxiv.org/abs/2603.03964"
-  - text: "Model Release"
-    icon:
-      type: "lucide"
-      name: "box"
-    link: "https://huggingface.co/AliceKJ/BLOCKv0.5"
+thumbnail: "../assets/block-overview-figure-2.png"
+thumbnailAlt: "BLOCK pipeline overview"
+thumbnailCaption: "Pipeline overview"
+status:
+  value: "BLOCKv0.5"
+  label: "Model release"
+spec:
+  - label: "Method"
+    value: "Bi-stage MLLM pipeline"
+  - label: "Output"
+    value: "Minecraft-ready skin atlases"
+  - label: "Decoder"
+    value: "Deterministic"
+  - label: "Paper"
+    value: "arXiv 2603.03964"
+    href: "https://arxiv.org/abs/2603.03964"
+  - label: "Model release"
+    value: "BLOCKv0.5 / Hugging Face"
+    href: "https://huggingface.co/AliceKJ/BLOCKv0.5"
+  - label: "Project dated"
+    value: "March 2026"
+links:
+  - label: "Paper"
+    href: "https://arxiv.org/abs/2603.03964"
+  - label: "Model Release"
+    href: "https://huggingface.co/AliceKJ/BLOCKv0.5"
 ---
 
 import { Image } from "astro:assets";

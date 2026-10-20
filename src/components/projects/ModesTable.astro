@@ -1,0 +1,14 @@
+---
+interface Props {
+	modes: { mode: string; can: string; goesTo: string }[];
+}
+const { modes } = Astro.props;
+---
+<div class="fm-mode-layout">
+	<p class="fm-margin-label">Operating modes<br /><span>What reaches Overleaf</span></p>
+	<table class="fm-table fm-modes">
+		<caption class="fm-sr-only">Operating modes and where their changes go</caption>
+		<thead><tr><th scope="col">Mode</th><th scope="col">Can</th><th scope="col">Changes go to</th></tr></thead>
+		<tbody>{modes.map((mode) => <tr><th scope="row">{mode.mode}</th><td>{mode.can}</td><td>{mode.goesTo}</td></tr>)}</tbody>
+	</table>
+</div>

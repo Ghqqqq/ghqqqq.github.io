@@ -1,0 +1,43 @@
+---
+import type { ComponentProps } from "astro/types";
+import { screenshotEdition } from "../../lib/projects";
+import Screenshot from "./Screenshot.astro";
+
+interface Props {
+	id?: string;
+	number: string;
+	title?: string;
+	summary?: string;
+	notes?: string[];
+	experimental?: boolean | string;
+	shots: ComponentProps<typeof Screenshot>["shot"][];
+	screenshots?: string;
+	priority?: boolean;
+}
+const {
+	id,
+	number,
+	title,
+	summary,
+	notes = [],
+	experimental,
+	shots,
+	screenshots,
+	priority,
+} = Astro.props;
+const edition = await screenshotEdition(screenshots);
+---
+{title ? <section class="fm-feature" id={id} aria-label={title}>
+	<header class="fm-feature-heading">
+		<p class="fm-figure-number">{number}</p>
+		<div><h3>{title}</h3>{experimental && <span class="fm-experimental">{typeof experimental === "string" ? experimental : "Experimental"}</span>}<p class="fm-feature-summary">{summary}</p></div>
+	</header>
+	<div class="fm-feature-body">
+		<aside class="fm-marginalia" aria-label={`${title}: field notes`}>
+			{notes.length > 0 && <><p class="fm-margin-label">Field notes</p><ol>{notes.map((note) => <li>{note}</li>)}</ol></>}
+		</aside>
+		<div class:list={["fm-plate-group", shots.length > 1 && "fm-plate-group--paired"]}>
+			{shots.map((shot, index) => <Screenshot shot={shot} label={`${number}${shots.length > 1 ? String.fromCharCode(97 + index) : ""}`} edition={edition} priority={priority} />)}
+		</div>
+	</div>
+</section> : shots.map((shot) => <Screenshot shot={shot} label={number} edition={edition} priority={priority} />)}

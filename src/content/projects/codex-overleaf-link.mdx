@@ -1,27 +1,111 @@
 ---
 title: "Codex Overleaf Link"
+titleLines:
+  - text: "Codex"
+  - text: "Overleaf Link"
+    italic: true
+tagline: "Empower Overleaf with Codex."
+kind: "A tool for the writing desk"
 date: 2026-05-18
-description: "Run Codex inside Overleaf with a Chrome side panel, diff review, and safe writeback."
-image: "../assets/codex-preview.png"
-link: "https://github.com/Ghqqqq/codex-overleaf-link"
-info:
-  - text: "GitHub"
-    icon:
-      type: "simple-icons"
-      name: "github"
-    link: "https://github.com/Ghqqqq/codex-overleaf-link"
-  - text: "Release"
-    icon:
-      type: "lucide"
-      name: "download"
-    link: "https://github.com/Ghqqqq/codex-overleaf-link/releases/latest"
-  - text: "npm CLI"
-    icon:
-      type: "simple-icons"
-      name: "npm"
-    link: "https://www.npmjs.com/package/codex-overleaf-link"
+description: "A Codex panel next to the Overleaf editor. Read, edit and review with a local Codex CLI."
+summary: "Codex Overleaf Link adds a Codex panel next to the Overleaf editor. Ask about your project, or let Codex edit it: changes go back through the editor, as tracked changes if you want, and every run can be undone. Codex runs on your machine through the Codex CLI."
+image: "../assets/codex-overleaf/overview.png"
+thumbnail: "../assets/codex-overleaf/context.png"
+thumbnailAlt: "Two files and a line range attached to the composer"
+screenshots: "codex-overleaf"
+github: "Ghqqqq/codex-overleaf-link"
+status:
+  value: "Chrome extension"
+  label: "Open source"
+spec:
+  - label: "Runtime"
+    value: "Chrome extension (Manifest V3) + Node.js native host"
+  - label: "Platforms"
+    value: "macOS / Windows / Linux"
+  - label: "Requirements"
+    value: |-
+      Google Chrome on macOS, Windows or Linux (or Chromium on Linux)
+      Node.js 20+
+      Codex CLI, installed and signed in
+  - label: "Works on"
+    value: |-
+      overleaf.com
+      www.overleaf.com
+      cn.overleaf.com
+    note: "Self-hosted Overleaf is not supported."
+  - label: "License"
+    value: "MIT"
+  - label: "Runtime dependencies"
+    value: "0"
+links:
+  - label: "GitHub"
+    href: "https://github.com/Ghqqqq/codex-overleaf-link"
+  - label: "Releases"
+    href: "https://github.com/Ghqqqq/codex-overleaf-link/releases/latest"
+  - label: "npm"
+    href: "https://www.npmjs.com/package/codex-overleaf-link"
+  - label: "Changelog"
+    href: "https://github.com/Ghqqqq/codex-overleaf-link/blob/main/CHANGELOG.md"
+  - label: "中文 README"
+    href: "https://github.com/Ghqqqq/codex-overleaf-link/blob/main/README.zh-CN.md"
 ---
 
-Codex Overleaf Link brings Codex directly into the Overleaf editor through a Chrome side panel.
+import Plate from "../../components/projects/Plate.astro";
+import ModesTable from "../../components/projects/ModesTable.astro";
+import Schematic from "../../components/projects/Schematic.astro";
+import Procedure from "../../components/projects/Procedure.astro";
+import ReleaseLedger from "../../components/projects/ReleaseLedger.astro";
+import { hero, features, modes, schematic, install } from "./codex-overleaf";
 
-It keeps the writing flow inside Overleaf while adding diff review and safe writeback for AI-assisted editing.
+<nav class="fm-contents" aria-label="In this manual">
+  <a href="#overview"><span>01</span>Overview<span aria-hidden="true">↓</span></a>
+  <a href="#plates"><span>02</span>Working plates<span aria-hidden="true">↓</span></a>
+  <a href="#mechanism"><span>03</span>How it works<span aria-hidden="true">↓</span></a>
+  <a href="#installation"><span>04</span>Installation<span aria-hidden="true">↓</span></a>
+  <a href="#releases"><span>05</span>Release ledger<span aria-hidden="true">↓</span></a>
+</nav>
+
+<section id="overview" class="fm-overview" aria-labelledby="overview-title">
+  <div class="fm-section-heading">
+    <p class="fm-eyebrow">01 / The working surface</p>
+    <h2 id="overview-title">Inside the editor<span class="fm-period">.</span></h2>
+  </div>
+  <Plate number="Plate 1" shots={[hero]} screenshots="codex-overleaf" priority />
+</section>
+
+<section id="plates" class="fm-features" aria-labelledby="plates-title">
+  <div class="fm-section-heading">
+    <p class="fm-eyebrow">02 / Working plates</p>
+    <h2 id="plates-title">Read. Edit. Review<span class="fm-period">.</span></h2>
+    <p class="fm-section-description">The controls, their effects, and the details that matter while writing.</p>
+  </div>
+  <ModesTable modes={modes} />
+  {features.map((feature, index) => <Plate id={`plate-${feature.id}`} number={`Fig. 2.${index + 1}`} title={feature.title} summary={feature.summary} notes={feature.points} shots={feature.shots} experimental={feature.id === "timeline" ? "Parallel Subagents · experimental" : feature.experimental} screenshots="codex-overleaf" />)}
+</section>
+
+<section id="mechanism" class="fm-chapter" aria-labelledby="mechanism-title">
+  <div class="fm-section-heading">
+    <p class="fm-eyebrow">03 / Mechanism</p>
+    <h2 id="mechanism-title">From task to text<span class="fm-period">.</span></h2>
+  </div>
+  <Schematic id="codex-mechanism" title="How Codex Overleaf Link works" description="The Overleaf editor connects through the page bridge, panel, extension service worker and native host to a project mirror and Codex app-server. All connections are bidirectional except the app-server reading and editing the mirror." number="Fig. 3" caption="A local mirror, a native host, and patches written through the editor." diagram={schematic} />
+</section>
+
+<section id="installation" class="fm-chapter" aria-labelledby="installation-title">
+  <div class="fm-section-heading">
+    <p class="fm-eyebrow">04 / Procedure</p>
+    <h2 id="installation-title">Set up the link<span class="fm-period">.</span></h2>
+  </div>
+  <Procedure id="install" steps={install.steps} command={install.command} note={install.note} prompt={install.codexPrompt} />
+</section>
+
+<section id="releases" class="fm-chapter" aria-labelledby="releases-title">
+  <div class="fm-section-heading fm-ledger-heading">
+    <div>
+      <p class="fm-eyebrow">05 / Release ledger</p>
+      <h2 id="releases-title">A record of iteration<span class="fm-period">.</span></h2>
+    </div>
+    <a href="https://github.com/Ghqqqq/codex-overleaf-link/blob/main/CHANGELOG.md">Read the changelog ↗</a>
+  </div>
+  <ReleaseLedger repository="Ghqqqq/codex-overleaf-link" />
+</section>

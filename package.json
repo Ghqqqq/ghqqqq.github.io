@@ -12,7 +12,8 @@
 		"test": "node --test tests/*.test.mjs",
 		"verify:site": "pnpm build && pnpm test",
 		"lint": "biome check .",
-		"lint:fix": "biome check --write ."
+		"lint:fix": "biome check --write .",
+		"sync:codex-overleaf": "node scripts/sync-codex-overleaf-assets.mjs"
 	},
 	"dependencies": {
 		"@astrojs/mdx": "5.0.0",

@@ -19,6 +19,8 @@ jobs:
 
       - name: Install, build, and upload your site
         uses: withastro/action@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           node-version: "24"
           build-cmd: pnpm run verify:site

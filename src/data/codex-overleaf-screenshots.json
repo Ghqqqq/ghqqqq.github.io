@@ -1,0 +1,17 @@
+{
+	"version": "2.6.0",
+	"files": [
+		"activity.png",
+		"compile-card.png",
+		"compile-draft.png",
+		"context-window.png",
+		"context.png",
+		"overview.png",
+		"providers.png",
+		"review.png",
+		"selection.png",
+		"slash-menu.png",
+		"subagent.png",
+		"writing-style.png"
+	]
+}

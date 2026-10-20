@@ -1,0 +1,51 @@
+---
+import { getProjectGitHub, monthLabel, releaseUrl } from "../../lib/projects";
+import { releaseLedger } from "../../lib/projects/github.mjs";
+
+interface Props {
+	repository: string;
+}
+const { repository } = Astro.props;
+const data = await getProjectGitHub(repository);
+const { groups, months: counts } = releaseLedger(data?.releases ?? []);
+const months: { key: string; label: string; count: number }[] = [];
+if (data?.firstRelease && data.asOf) {
+	const last = new Date(`${data.asOf.slice(0, 7)}-01T00:00:00Z`);
+	for (
+		const cursor = new Date(
+			`${data.firstRelease.date.slice(0, 7)}-01T00:00:00Z`,
+		);
+		cursor <= last;
+		cursor.setUTCMonth(cursor.getUTCMonth() + 1)
+	) {
+		const key = cursor.toISOString().slice(0, 7);
+		months.push({ key, label: monthLabel(key), count: counts.get(key) ?? 0 });
+	}
+}
+const maximum = Math.max(1, ...months.map((month) => month.count));
+const stableCount =
+	data?.releases.filter((release) => !release.prerelease).length ?? 0;
+---
+<div class="fm-notes-layout" data-release-ledger data-source={data?.source}>
+ <div class="fm-release-summary">
+  <span class="fm-release-total">{data?.releases.length ?? 0}</span>
+  <p>releases{data?.firstRelease && <> since<br /><time datetime={data.firstRelease.date}>{data.firstRelease.date}</time></>}</p>
+  <p class="fm-margin-label">{stableCount} stable<br />{(data?.releases.length ?? 0) - stableCount} pre-releases<br />
+   {data?.asOf ? <span>As of {data.asOf}{data.source === "snapshot" && " · snapshot"}</span> : <span>Release data unavailable</span>}
+  </p>
+ </div>
+ <div>
+  <p class="fm-margin-label">Stable releases / month</p>
+  <ol class="fm-cadence" aria-label="Monthly stable release counts">
+   {months.map((month) => <li><time datetime={month.key} title={month.key}>{month.label}<span class="fm-cadence-year">{month.key.slice(0, 4)}</span></time><strong>{month.count}</strong><span class="fm-cadence-track" aria-hidden="true"><i style={`--fm-count: ${month.count / maximum}`} /></span></li>)}
+  </ol>
+  <table class="fm-table fm-release-table">
+   <caption>Stable releases, grouped by minor version</caption>
+   <thead><tr><th scope="col">Minor</th><th scope="col">First date</th><th scope="col">Count</th><th scope="col">Latest tag</th></tr></thead>
+   <tbody>{groups.map((release, index) => <tr class:list={[index > 0 && release.first.slice(0, 7) !== groups[index - 1].first.slice(0, 7) && "fm-new-month"]}>
+    <th scope="row">{release.minor}</th><td><time datetime={release.first}>{release.first}</time></td><td>{release.count}</td><td><a href={releaseUrl(repository, release.latest)}>{release.latest} ↗</a></td>
+   </tr>)}</tbody>
+  </table>
+  {data?.preRelease && <p class="fm-ledger-note">Pre-release channel: <a href={releaseUrl(repository, data.preRelease.tag)}>{data.preRelease.tag}</a> · {data.preRelease.date}</p>}
+ </div>
+</div>

@@ -1,0 +1,27 @@
+---
+import { Image } from "astro:assets";
+
+interface Props {
+	shot: { src: ImageMetadata; alt: string; kind: "wide" | "panel" | "page" };
+	label: string;
+	edition?: string;
+	priority?: boolean;
+}
+const { shot, label, edition, priority = false } = Astro.props;
+const widths = (
+	shot.kind === "panel" ? [340, 680] : [640, 940, 1280, 1920, 2560, 3456]
+).filter((width) => width <= shot.src.width);
+const sizes =
+	shot.kind === "panel"
+		? "(max-width: 860px) calc(100vw - 40px), 460px"
+		: "(max-width: 860px) calc(100vw - 40px), (max-width: 1280px) 90vw, 1184px";
+---
+<figure class:list={["fm-plate", `fm-plate--${shot.kind}`]}>
+	<a class="fm-plate-image" href={shot.src.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size image: ${shot.alt}`}>
+		<Image src={shot.src} alt={shot.alt} widths={widths} sizes={sizes} format="webp" quality={88} loading={priority ? "eager" : "lazy"} decoding="async" />
+	</a>
+	<figcaption>
+		<p><strong>{label}</strong> — {shot.alt}.</p>
+		<div><span>{edition && `Screenshots from ${edition}`}</span><a href={shot.src.src} target="_blank" rel="noopener noreferrer">Full size ↗</a></div>
+	</figcaption>
+</figure>

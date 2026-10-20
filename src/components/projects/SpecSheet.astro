@@ -1,0 +1,27 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { type GitHubProject, releaseUrl } from "../../lib/projects";
+
+interface Props {
+	entries: CollectionEntry<"projects">["data"]["spec"];
+	github?: GitHubProject;
+	repository?: string;
+}
+const { entries, github, repository } = Astro.props;
+---
+<section class="fm-specification" aria-labelledby="spec-title">
+	<h2 id="spec-title">Specification <span>Technical record</span></h2>
+	<dl class="fm-spec">
+		{entries.map((entry) => <div><dt>{entry.label}</dt><dd>
+			{entry.href ? <a href={entry.href}>{entry.value}</a> : <span class="fm-spec-value">{entry.value}</span>}
+			{entry.note && <span class="fm-spec-note">{entry.note}</span>}
+		</dd></div>)}
+		{github && repository && <>
+			{[["Latest stable", github.latestStable], ["Pre-release", github.preRelease]].map(([label, release]) => typeof release === "object" && release && <div>
+				<dt>{label}</dt><dd><a href={releaseUrl(repository, release.tag)}>{release.tag}</a><time datetime={release.date}>{release.date}</time></dd>
+			</div>)}
+			{github.firstRelease && <div><dt>Releases</dt><dd>{github.releases.length}<span class="fm-spec-note">Since {github.firstRelease.date} · {github.firstRelease.tag}</span></dd></div>}
+			{github.stars !== null && <div><dt>Stars</dt><dd>{github.stars}<span class="fm-spec-note">As of <time datetime={github.asOf}>{github.asOf}</time>{github.source === "snapshot" && " · snapshot"}</span></dd></div>}
+		</>}
+	</dl>
+</section>

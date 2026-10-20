@@ -1,0 +1,78 @@
+---
+interface Props {
+	id: string;
+	title: string;
+	description: string;
+	number: string;
+	caption: string;
+	diagram: {
+		nodes: {
+			id: string;
+			label: string;
+			lines: string[];
+			desktop: [number, number];
+			mobile: [number, number];
+		}[];
+		edges: {
+			from: string;
+			to: string;
+			both: boolean;
+			label?: string;
+			desktopPath: string;
+			mobilePath: string;
+			desktopLabel?: [number, number];
+			mobileLabel?: [number, number];
+			desktopLabelAnchor?: string;
+		}[];
+		steps: string[];
+	};
+}
+const { id, title, description, number, caption, diagram } = Astro.props;
+---
+<figure class="fm-schematic">
+	{(["desktop", "mobile"] as const).map((layout) => {
+		const isMobile = layout === "mobile";
+		const marker = `${id}-arrow-${layout}`;
+		return (
+			<svg class={`fm-schematic-${layout}`} viewBox={isMobile ? "0 0 352 690" : "0 0 1040 400"} role="img" aria-labelledby={`${id}-title-${layout} ${id}-desc-${layout}`}>
+				<title id={`${id}-title-${layout}`}>{title}</title>
+				<desc id={`${id}-desc-${layout}`}>{description} The numbered notes below describe the sequence.</desc>
+				<defs>
+					<marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" /></marker>
+				</defs>
+				{diagram.edges.map((edge) => {
+ const label = isMobile ? edge.mobileLabel : edge.desktopLabel;
+ return (
+					<g>
+						<path class="fm-schematic-edge" d={isMobile ? edge.mobilePath : edge.desktopPath} marker-start={edge.both ? `url(#${marker})` : undefined} marker-end={`url(#${marker})`} />
+						{edge.label && label && (
+							<g class="fm-schematic-edge-label">
+								{isMobile && <rect x="56" y={label[1] - 14} width="240" height="22" />}
+								<text x={label[0]} y={label[1]} text-anchor={!isMobile && edge.desktopLabelAnchor === "end" ? "end" : "middle"}>{edge.label}</text>
+							</g>
+						)}
+					</g>
+				); })}
+				{diagram.nodes.map((node) => {
+					const [x, y] = isMobile ? node.mobile : node.desktop;
+					const width = isMobile ? 260 : 220;
+					const height = isMobile ? 48 : 64;
+					return (
+						<g class="fm-schematic-node">
+							<rect x={x} y={y} width={width} height={height} />
+							<text x={x + width / 2} y={y + height / 2 - (node.lines.length - 1) * 9 + 4} text-anchor="middle">
+								{node.lines.map((line, index) => <tspan x={x + width / 2} dy={index === 0 ? 0 : 18}>{line}</tspan>)}
+							</text>
+						</g>
+					);
+				})}
+			</svg>
+		);
+	})}
+	<figcaption><strong>{number}</strong> — {caption}</figcaption>
+</figure>
+
+<div class="fm-notes-layout">
+ <p class="fm-margin-label">Sequence of operation<br /><span>Follow a single run</span></p>
+ <ol class="fm-numbered-notes">{diagram.steps.map((step, index) => <li><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>)}</ol>
+</div>
