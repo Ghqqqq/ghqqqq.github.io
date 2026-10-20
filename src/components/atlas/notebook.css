@@ -1,0 +1,257 @@
+/* A shared reading surface keeps the independent manuscript layer visible. */
+.reading-chapter {
+	--notebook-rule: color-mix(
+		in srgb,
+		var(--home-surface-text) 18%,
+		transparent
+	);
+	--notebook-gutter: max(4rem, calc((100vw - 1120px) / 2));
+	display: block;
+	min-height: 0;
+	padding: 5rem var(--notebook-gutter);
+	color: var(--home-surface-text);
+	background: transparent;
+}
+.reading-chapter + .reading-chapter::before {
+	content: "";
+	display: block;
+	border-top: 1px solid var(--notebook-rule);
+	margin-bottom: 3.5rem;
+}
+.reading-chapter :is(a, button):focus-visible {
+	outline-color: var(--primary-light);
+}
+.chapter-intro {
+	margin-bottom: 2.8rem;
+}
+.reading-chapter .atlas-overline {
+	color: var(--home-surface-muted);
+	font-size: 0.68rem;
+	letter-spacing: 0.06em;
+}
+.chapter-intro h2 {
+	margin: 0.8rem 0 0;
+	font: 400 clamp(2.7rem, 4.5vw, 4.1rem) / 1.05 var(--font-display);
+}
+.chapter-intro h2 br {
+	display: none;
+}
+.chapter-intro h2 em {
+	font-weight: 350;
+}
+.chapter-intro h2 em::before {
+	content: " ";
+	white-space: pre;
+}
+.heading-period {
+	color: var(--primary-light);
+}
+:is(.journey-content, .atlas-award-ledger, .atlas-service-list) {
+	width: 100%;
+	margin: 0;
+}
+.atlas-about {
+	max-width: 760px;
+	margin-left: 196px;
+	font-size: 1rem;
+	line-height: 1.85;
+}
+.atlas-about p {
+	margin-top: 0;
+}
+.atlas-about a {
+	text-decoration-color: var(--primary-light);
+	text-underline-offset: 4px;
+}
+.journey-entries {
+	margin-top: 2.5rem;
+}
+.journey-entry,
+.atlas-award-year,
+.atlas-service-list article {
+	display: grid;
+	grid-template-columns: 160px minmax(0, 1fr);
+	gap: 2.25rem;
+	padding: 1.8rem 0;
+	border-top: 1px solid var(--notebook-rule);
+}
+.journey-date small,
+.atlas-award-year > span,
+.notebook-margin,
+.field-log time {
+	display: block;
+	margin: 0;
+	padding-top: 3px;
+	color: var(--home-surface-muted);
+	font: 0.72rem / 1.7 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+.journey-entry h3 {
+	margin: 0.6rem 0 0.8rem;
+	font-size: 1.7rem;
+	font-weight: 400;
+}
+.journey-entry > div > p:last-child {
+	max-width: 690px;
+	margin-bottom: 0;
+	color: var(--home-surface-muted);
+	font-size: 0.91rem;
+	line-height: 1.75;
+}
+.journey-program {
+	color: var(--home-surface-muted);
+	font-size: 0.77rem;
+}
+.atlas-award-year ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.atlas-award-year li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1.5rem;
+	padding: 0.4rem 0 0.9rem;
+}
+.atlas-award-year h3 {
+	max-width: 590px;
+	margin: 0;
+	font: 400 1.35rem / 1.35 var(--font-display);
+}
+.atlas-award-year li > span {
+	flex-shrink: 0;
+	color: var(--home-surface-muted);
+	font: 0.69rem / 1.6 var(--font-mono);
+}
+.atlas-award-year li > span.award-signal {
+	color: var(--primary-light);
+}
+.atlas-service-list h3 {
+	max-width: 700px;
+	margin: 0.6rem 0;
+	font: 400 1.45rem / 1.25 var(--font-display);
+}
+.atlas-service-list article > div > p:last-child {
+	margin: 0;
+	color: var(--home-surface-muted);
+	font-size: 0.85rem;
+	line-height: 1.65;
+}
+.field-log {
+	display: grid;
+	grid-template-columns: 260px minmax(0, 1fr);
+	gap: 3.5rem;
+	margin: 0 0 5rem;
+	padding-bottom: 3.5rem;
+	border-bottom: 1px solid var(--notebook-rule);
+}
+.field-log h3 {
+	margin: 0.45rem 0 0;
+	font: 400 2rem / 1.15 var(--font-display);
+}
+.field-log-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.field-log-list li {
+	display: grid;
+	grid-template-columns: 74px minmax(0, 1fr);
+	gap: 1.25rem;
+	padding: 0.9rem 0;
+	border-bottom: 1px solid var(--notebook-rule);
+}
+.field-log-list li:first-child {
+	padding-top: 0;
+}
+.field-log-kind {
+	display: block;
+	margin-bottom: 0.2rem;
+	color: var(--home-surface-muted);
+	font: 0.59rem / 1.5 var(--font-mono);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.field-log-list :is(p, a) {
+	display: block;
+	margin: 0;
+	font-size: 0.83rem;
+	line-height: 1.55;
+	text-decoration: none;
+}
+.field-log-arrow,
+.field-log-list a:hover {
+	color: var(--primary-light);
+}
+@media (max-width: 1100px) {
+	.reading-chapter {
+		--notebook-gutter: 3.5rem;
+	}
+	.field-log {
+		grid-template-columns: 210px minmax(0, 1fr);
+		gap: 2rem;
+	}
+	.atlas-award-year li {
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+}
+@media (max-width: 860px) {
+	.reading-chapter {
+		--notebook-gutter: 1.4rem;
+		padding-block: 3rem 2.5rem;
+	}
+	.reading-chapter + .reading-chapter::before {
+		margin-bottom: 2.5rem;
+	}
+	.field-log {
+		display: block;
+		margin-bottom: 3rem;
+		padding-bottom: 2.5rem;
+	}
+	.field-log header {
+		margin-bottom: 1.5rem;
+	}
+	.field-log-list li {
+		grid-template-columns: 64px minmax(0, 1fr);
+		gap: 0.8rem;
+	}
+	.atlas-about {
+		margin-left: 0;
+		font-size: 0.95rem;
+	}
+	.chapter-intro h2 br {
+		display: initial;
+	}
+	.chapter-intro h2 em::before {
+		content: none;
+	}
+	.journey-entry,
+	.atlas-award-year,
+	.atlas-service-list article {
+		grid-template-columns: 70px minmax(0, 1fr);
+		gap: 1rem;
+	}
+	.journey-date small {
+		max-width: 8ch;
+		overflow-wrap: anywhere;
+		font-size: 0.66rem;
+	}
+	.atlas-award-year > span,
+	.notebook-margin {
+		font-size: 0.66rem;
+	}
+	.journey-entry h3 {
+		font-size: 1.35rem;
+	}
+	.atlas-award-year li {
+		align-items: flex-start;
+		padding-top: 0;
+		padding-bottom: 1.3rem;
+	}
+	.atlas-award-year h3,
+	.atlas-service-list h3 {
+		font-size: 1.2rem;
+	}
+}

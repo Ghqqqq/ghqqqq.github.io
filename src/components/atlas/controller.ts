@@ -33,12 +33,6 @@ export function mountAtlasExperience() {
 		root.querySelectorAll<HTMLButtonElement>("[data-surface-mode]"),
 	);
 	const initialURL = new URL(location.href);
-	if (
-		["R", "A", "B", "C"].includes(initialURL.searchParams.get("variant") ?? "")
-	) {
-		initialURL.searchParams.delete("variant");
-		history.replaceState(history.state, "", initialURL);
-	}
 	const papers = JSON.parse(data.textContent ?? "[]") as Paper[];
 	const selected = papers.filter((p) => p.selected);
 	const research = document.querySelector<HTMLElement>("#research")!;
@@ -84,7 +78,11 @@ export function mountAtlasExperience() {
 	let phase: Phase = "overview";
 	let reading: Paper | null = null;
 	let view: "map" | "index" = "map";
-	let surface = resolveSurfaceMode(initialURL.searchParams.get("surface"));
+	let preferredSurface = resolveSurfaceMode(
+		initialURL.searchParams.get("surface"),
+	);
+	let surveySurface: SurfaceMode | null = null;
+	let surface = preferredSurface;
 	let disposed = false;
 	let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const readerTransition = createReaderTransition(reader, () => !paused);
@@ -142,6 +140,17 @@ export function mountAtlasExperience() {
 		disposers.push(() => target.removeEventListener(type, listener, options));
 	}
 	function syncWorld() {
+		root!.dataset.sceneVisible = String(isCobaltPhase(phase));
+		document
+			.querySelector('meta[name="theme-color"]')
+			?.setAttribute(
+				"content",
+				isCobaltPhase(phase)
+					? "#1735d6"
+					: document.documentElement.dataset.theme === "light"
+						? "#f1ece2"
+						: "#111116",
+			);
 		world?.setState({
 			phase,
 			field: phase === "research" || reading ? field : null,
@@ -152,6 +161,10 @@ export function mountAtlasExperience() {
 		});
 	}
 	function setSurfaceMode(next: SurfaceMode, updateURL = false) {
+		if (updateURL) {
+			preferredSurface = next;
+			if (phase === "research") surveySurface = next;
+		}
 		surface = next;
 		root!.dataset.surface = next;
 		for (const button of surfaceButtons)
@@ -315,6 +328,8 @@ export function mountAtlasExperience() {
 			return;
 		if (
 			!world ||
+			paused ||
+			!isCobaltPhase(phase) ||
 			matchMedia("(prefers-reduced-motion: reduce)").matches ||
 			document.hidden
 		) {
@@ -328,7 +343,7 @@ export function mountAtlasExperience() {
 		root!.dataset.lineageTravel = "true";
 		highlightLineage(link);
 		let completed = false;
-		if (innerWidth <= 760) {
+		if (innerWidth <= 860) {
 			const progress = link
 				.closest("[data-lineage-relation]")!
 				.querySelector<HTMLElement>("[data-lineage-progress]")!;
@@ -657,8 +672,15 @@ export function mountAtlasExperience() {
 	}
 	function navigateHashNow() {
 		cancelLineage();
+		const urlSurface = resolveSurfaceMode(
+			new URLSearchParams(location.search).get("surface"),
+		);
+		if (urlSurface !== preferredSurface) {
+			preferredSurface = urlSurface;
+			if (phase === "research") surveySurface = urlSurface;
+		}
 		setSurfaceMode(
-			resolveSurfaceMode(new URLSearchParams(location.search).get("surface")),
+			phase === "research" ? (surveySurface ?? "contours") : preferredSurface,
 		);
 		const hash = resolveAtlasHash(location.hash);
 		const legacy = location.hash && location.hash !== `#${hash}`;
@@ -808,7 +830,11 @@ export function mountAtlasExperience() {
 		const pause = target.closest<HTMLButtonElement>("[data-toggle-motion]");
 		if (pause) {
 			paused = !paused;
-			if (paused) readerTransition.cancel();
+			if (paused) {
+				readerTransition.cancel();
+				chapterCut?.cancel();
+				cancelLineage();
+			}
 			world?.pause(paused);
 			syncMotionButton();
 		}
@@ -846,6 +872,8 @@ export function mountAtlasExperience() {
 	);
 	let phaseSettled = false;
 	function enterPhase(previous: Phase, next: Phase) {
+		surveySurface = null;
+		setSurfaceMode(next === "research" ? "contours" : preferredSurface);
 		const index = phases.indexOf(next);
 		if (timecodeIndex && timecodeLabel) {
 			timecodeIndex.textContent = `${String(index + 1).padStart(2, "0")}/${String(phases.length).padStart(2, "0")}`;
@@ -862,6 +890,7 @@ export function mountAtlasExperience() {
 		}
 		if (!phaseSettled) return;
 		if (
+			!paused &&
 			isCobaltPhase(previous) !== isCobaltPhase(next) &&
 			!matchMedia("(prefers-reduced-motion: reduce)").matches
 		)
@@ -896,11 +925,7 @@ export function mountAtlasExperience() {
 			syncWorld();
 		}
 		document.documentElement.dataset.atlasPhase = phase;
-		document.documentElement.dataset.homeHero = [
-			"overview",
-			"research",
-			"awards",
-		].includes(phase)
+		document.documentElement.dataset.homeHero = isCobaltPhase(phase)
 			? "visible"
 			: "passed";
 		for (const link of root!.querySelectorAll("[data-chapter-link]")) {

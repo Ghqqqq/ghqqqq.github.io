@@ -90,7 +90,7 @@ html:has(.atlas-experience) {
 .atlas-experience[data-dragging] {
 	user-select: none;
 }
-@media (min-width: 761px) {
+@media (min-width: 861px) {
 	.research-map-space {
 		pointer-events: auto !important;
 		cursor: grab;
@@ -135,11 +135,19 @@ html:has(.atlas-experience) {
 		#000 100%
 	);
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-manuscript {
 	opacity: 1;
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-world {
 	background: var(--home-surface);
 }
@@ -185,7 +193,11 @@ html[data-manuscript-depth="layered"]
 		filter: none;
 	}
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-manuscript
 	.ms-line {
 	animation-play-state: running;
@@ -384,10 +396,12 @@ html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
 	background: currentColor;
 }
 html[data-atlas-phase="journey"] .atlas-chapters a,
+html[data-atlas-phase="awards"] .atlas-chapters a,
 html[data-atlas-phase="service"] .atlas-chapters a {
 	color: var(--home-surface-muted);
 }
 html[data-atlas-phase="journey"] .atlas-chapters a[aria-current],
+html[data-atlas-phase="awards"] .atlas-chapters a[aria-current],
 html[data-atlas-phase="service"] .atlas-chapters a[aria-current] {
 	color: var(--primary-light);
 }
@@ -699,70 +713,6 @@ html[data-atlas-phase="research"] [data-view="index"] .atlas-world {
 .index-paper:hover h3 {
 	color: #f5ff65;
 }
-.reading-chapter {
-	color: var(--home-surface-text);
-	background: transparent;
-}
-.atlas-journey,
-.atlas-service {
-	display: grid;
-	grid-template-columns: 0.8fr 1.7fr;
-	gap: 5rem;
-	padding: 6.5rem var(--atlas-gutter);
-}
-.chapter-intro .atlas-overline {
-	color: var(--home-surface-muted);
-}
-.chapter-intro h2 {
-	margin: 1.2rem 0 0;
-	font-size: 3.6rem;
-	line-height: 1.01;
-	font-weight: 400;
-}
-.chapter-intro h2 em {
-	font-weight: 350;
-}
-.atlas-about {
-	font-size: 0.98rem;
-	line-height: 1.85;
-	color: var(--home-surface-text);
-	max-width: 700px;
-}
-.atlas-about p {
-	margin-top: 0;
-}
-.atlas-about a {
-	text-decoration-color: #6279ff85;
-	text-underline-offset: 4px;
-}
-.journey-entries {
-	margin-top: 4rem;
-}
-.journey-entry {
-	display: grid;
-	grid-template-columns: 100px minmax(0, 1fr);
-	gap: 2rem;
-	padding: 2rem 0;
-	border-top: 1px solid
-		color-mix(in srgb, var(--home-surface-text) 22%, transparent);
-}
-.journey-date > span {
-	display: block;
-	font-family: var(--font-display);
-	font-size: 1.8rem;
-}
-.journey-date small {
-	display: block;
-	margin-top: 0.5rem;
-	font-family: var(--font-mono);
-	font-size: 0.72rem;
-	color: var(--home-surface-muted);
-}
-.journey-entry h3 {
-	margin: 0.7rem 0 0.8rem;
-	font-size: 1.6rem;
-	font-weight: 400;
-}
 .journey-organization {
 	display: flex;
 	align-items: center;
@@ -780,94 +730,9 @@ html[data-atlas-phase="research"] [data-view="index"] .atlas-world {
 	width: 1.12em;
 	height: 1.12em;
 }
-.journey-entry > div > p:last-child {
-	font-size: 0.88rem;
-	line-height: 1.75;
-	color: var(--home-surface-muted);
-}
-.journey-entry .atlas-overline {
-	color: var(--home-surface-muted);
-}
 .journey-tencent {
 	width: 145px;
 	height: auto;
-}
-.journey-program {
-	font-size: 0.77rem;
-	color: var(--home-surface-muted);
-}
-.atlas-awards {
-	padding: 6.5rem var(--atlas-gutter);
-	display: grid;
-	grid-template-columns: 0.8fr 1.7fr;
-	gap: 5rem;
-	background: #1735d6ef;
-}
-.atlas-awards .atlas-overline {
-	color: #bdc8ee;
-}
-.heading-period {
-	color: #f5ff65;
-}
-.atlas-award-year {
-	display: grid;
-	grid-template-columns: 80px minmax(0, 1fr);
-	gap: 2rem;
-	padding: 1.6rem 0;
-	border-top: 1px solid #ffffff30;
-}
-.atlas-award-year > span {
-	font-family: var(--font-mono);
-	font-size: 0.74rem;
-	color: #f5ff65;
-	padding-top: 7px;
-}
-.atlas-award-year ul {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-.atlas-award-year li {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 1.5rem;
-	padding: 0.45rem 0;
-}
-.atlas-award-year h3 {
-	margin: 0;
-	font-size: 1.28rem;
-	line-height: 1.27;
-	font-weight: 400;
-}
-.atlas-award-year li > span {
-	flex-shrink: 0;
-	color: #bfcaed;
-	font-family: var(--font-mono);
-	font-size: 0.72rem;
-}
-.atlas-award-year li > span.award-signal {
-	color: #f5ff65;
-}
-.atlas-service-list article {
-	padding: 1.6rem 0;
-	border-top: 1px solid
-		color-mix(in srgb, var(--home-surface-text) 20%, transparent);
-}
-.atlas-service-list .atlas-overline {
-	color: var(--home-surface-muted);
-}
-.atlas-service-list h3 {
-	margin: 0.6rem 0;
-	font-size: 1.4rem;
-	line-height: 1.2;
-	font-weight: 400;
-}
-.atlas-service-list p {
-	color: var(--home-surface-muted);
-	font-size: 0.85rem;
-	line-height: 1.5;
-	margin: 0;
 }
 body:has(.atlas-experience) .site-footer {
 	position: relative;
@@ -1144,24 +1009,6 @@ body:has(.atlas-reader[open]) {
 	.opening-copy h1 {
 		font-size: 5.1rem;
 	}
-	.atlas-journey,
-	.atlas-service,
-	.atlas-awards {
-		gap: 3rem;
-		grid-template-columns: 0.85fr 1.5fr;
-	}
-	.chapter-intro h2 {
-		font-size: 3.5rem;
-	}
-	.atlas-award-year {
-		grid-template-columns: 55px minmax(0, 1fr);
-		gap: 1rem;
-	}
-	.atlas-award-year li {
-		flex-direction: column;
-		gap: 0.4rem;
-		padding: 0.6rem 0;
-	}
 }
 @media (max-width: 900px) {
 	.atlas-experience {
@@ -1182,27 +1029,11 @@ body:has(.atlas-reader[open]) {
 	.research-heading h2 {
 		font-size: 3.4rem;
 	}
-	.atlas-journey,
-	.atlas-service,
-	.atlas-awards {
-		grid-template-columns: 1fr;
-		gap: 3rem;
-	}
-	.chapter-intro h2 {
-		font-size: 3.6rem;
-	}
-	.journey-content,
-	.atlas-service-list,
-	.atlas-award-ledger {
-		max-width: 720px;
-		width: 100%;
-		margin-left: auto;
-	}
 	.atlas-reader {
 		width: 75vw;
 	}
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.atlas-experience {
 		--atlas-gutter: 1.4rem;
 	}
@@ -1315,6 +1146,7 @@ body:has(.atlas-reader[open]) {
 		height: 1px;
 	}
 	html[data-atlas-phase="journey"] .atlas-chapters,
+	html[data-atlas-phase="awards"] .atlas-chapters,
 	html[data-atlas-phase="service"] .atlas-chapters {
 		background: var(--home-surface);
 		border-color: var(--hairline);
@@ -1386,45 +1218,6 @@ body:has(.atlas-reader[open]) {
 		max-width: 65%;
 		line-height: 1.6;
 	}
-	.atlas-journey,
-	.atlas-service,
-	.atlas-awards {
-		padding-top: 4.5rem;
-		padding-bottom: 4.5rem;
-		gap: 2.5rem;
-	}
-	.chapter-intro h2 {
-		font-size: 3.2rem;
-	}
-	.atlas-about {
-		font-size: 0.9rem;
-		line-height: 1.8;
-	}
-	.journey-entry {
-		grid-template-columns: 1fr;
-		gap: 1rem;
-	}
-	.journey-date {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-	}
-	.journey-date > span {
-		font-size: 1.5rem;
-	}
-	.journey-entry h3 {
-		font-size: 1.5rem;
-	}
-	.atlas-award-year {
-		grid-template-columns: 1fr;
-		gap: 0.9rem;
-	}
-	.atlas-award-year h3 {
-		font-size: 1.35rem;
-	}
-	.atlas-award-year li {
-		padding: 0.65rem 0;
-	}
 	.atlas-reader {
 		width: 100%;
 	}
@@ -1443,6 +1236,8 @@ body:has(.atlas-reader[open]) {
 	body:has(.atlas-experience) .site-footer {
 		padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 	}
+}
+@media (max-width: 760px) {
 	.atlas-manuscript .manuscript-layer {
 		opacity: 0.13;
 		mask-image: linear-gradient(90deg, #0006, #0002 65%, #0006);
@@ -1483,11 +1278,7 @@ html[data-atlas-phase] body.page-home .site-nav.site-nav-atlas {
 	background: color-mix(in srgb, var(--home-surface) 94%, transparent);
 	backdrop-filter: blur(12px);
 }
-html:is(
-		[data-atlas-phase="overview"],
-		[data-atlas-phase="research"],
-		[data-atlas-phase="awards"]
-	)
+html:is([data-atlas-phase="overview"], [data-atlas-phase="research"])
 	body.page-home
 	.site-nav.site-nav-atlas {
 	background: #1735d6f2;
@@ -1526,7 +1317,7 @@ html[data-atlas-phase] .atlas-experience[data-reading] .atlas-world {
 .atlas-experience > section {
 	transition: opacity 240ms ease;
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.atlas-experience[data-view="index"] .research-heading h2 {
 		font-size: 2.8rem;
 	}
@@ -1551,7 +1342,7 @@ html[data-atlas-phase] .atlas-experience[data-reading] .atlas-world {
 .reader-related > a:hover {
 	color: #1735d6;
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.opening-fields {
 		background: #1735d6;
 	}

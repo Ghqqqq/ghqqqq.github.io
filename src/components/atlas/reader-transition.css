@@ -75,7 +75,7 @@ html[data-reader-transition="close"]::view-transition-old(
 		transform: translateX(24px);
 	}
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	html[data-reader-transition]::view-transition-group(atlas-paper-title),
 	html[data-reader-transition]::view-transition-group(atlas-reader-sheet),
 	html[data-reader-transition="open"]::view-transition-new(atlas-reader-sheet),

@@ -45,7 +45,7 @@ test("homepage formula styles retain animation and gate it by chapter, pause, an
   assert.ok(base, "The homepage must define its manuscript motion policy");
   assert.doesNotMatch(base, /\banimation\s*:|\btransform\s*:|\bopacity\s*:/, "Do not replace the component's animation with a static field");
   assert.match(base, /animation-play-state:\s*paused/);
-  assert.match(css, /html:is\(\[data-atlas-phase="journey"\],\s*\[data-atlas-phase="service"\]\)\s*\.atlas-manuscript\s*\.ms-line\s*\{\s*animation-play-state:\s*running/);
+  assert.match(css, /html:is\(\s*\[data-atlas-phase="journey"\],\s*\[data-atlas-phase="awards"\],\s*\[data-atlas-phase="service"\]\s*\)\s*\.atlas-manuscript\s*\.ms-line\s*\{\s*animation-play-state:\s*running/);
   assert.match(css, /\.atlas-experience:is\(\[data-motion="paused"\],\s*\[data-page-visible="false"\]\)\s*\.atlas-manuscript\s*\.ms-line\s*\{\s*animation-play-state:\s*paused/);
   assert.doesNotMatch(css, /\.ms-line:nth-child\(9n\s*\+\s*4\)/);
 });

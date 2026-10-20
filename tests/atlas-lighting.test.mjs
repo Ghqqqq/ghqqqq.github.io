@@ -43,6 +43,8 @@ test("a lightweight responsive landscape is present before WebGL initializes", a
 	assert.match(html, /poster-desktop\.[^"\s]+\.jpg/);
 	assert.match(html, /loading="eager" fetchpriority="high"/);
 	for (const name of ["desktop", "mobile"]) {
+		const survey = await stat(new URL(`../src/assets/atlas/survey-${name}.jpg`, import.meta.url));
+		assert.ok(survey.size < 100_000);
 		const file = await stat(new URL(`../src/assets/atlas/poster-${name}.jpg`, import.meta.url));
 		assert.ok(file.size < 100_000);
 	}

@@ -1,0 +1,54 @@
+[
+	{
+		"id": "position-1",
+		"date": "2026.08",
+		"kind": "position",
+		"text": "Joined Baidu / ERNIE as Research Intern"
+	},
+	{
+		"id": "position-2",
+		"date": "2026.04",
+		"kind": "position",
+		"text": "Joined Analemma as Research Intern"
+	},
+	{
+		"id": "paper-ideatrail-full-process-agent-trajectories-for-scientific-ideation",
+		"date": "2026",
+		"kind": "paper",
+		"text": "ArXiv 2026: IdeaTrail: Full-Process Agent Trajectories for Scientific Ideation",
+		"href": "/publications/ideatrail-full-process-agent-trajectories-for-scientific-ideation"
+	},
+	{
+		"id": "paper-block-open-source-bi-stage-mllm-character-to-skin-pipeline",
+		"date": "2026",
+		"kind": "paper",
+		"text": "ArXiv 2026: BLOCK: An Open-Source Bi-Stage MLLM Character-to-Skin Pipeline for Minecraft",
+		"href": "/publications/block-open-source-bi-stage-mllm-character-to-skin-pipeline"
+	},
+	{
+		"id": "paper-grb-generative-reinforcement-bidding-framework-multi-channel-online-advertising",
+		"date": "2026",
+		"kind": "paper",
+		"text": "KDD 2026: GRB: A Generative Reinforcement Bidding Framework for Multi-Channel Online Advertising",
+		"href": "/publications/grb-generative-reinforcement-bidding-framework-multi-channel-online-advertising"
+	},
+	{
+		"id": "paper-towards-safe-optimal-online-bidding-modular-look-ahead-lyapunov-framework",
+		"date": "2026",
+		"kind": "paper",
+		"text": "ICLR 2026: Towards Safe and Optimal Online Bidding: A Modular Look-ahead Lyapunov Framework",
+		"href": "/publications/towards-safe-optimal-online-bidding-modular-look-ahead-lyapunov-framework"
+	},
+	{
+		"id": "award-8",
+		"date": "2026",
+		"kind": "award",
+		"text": "ICML Silver Reviewer (Top 25%)"
+	},
+	{
+		"id": "position-3",
+		"date": "2025.06",
+		"kind": "position",
+		"text": "Joined CDG · Tencent Rhino-Bird Elite Talent Program as Research Intern"
+	}
+]

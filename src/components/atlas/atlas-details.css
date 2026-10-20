@@ -295,7 +295,7 @@
 		font-size: 2.1rem;
 	}
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.atlas-surface-controls {
 		grid-column: 1;
 		grid-row: 2;
@@ -436,7 +436,7 @@
 .catalog-paper[data-previewed] .catalog-summary {
 	opacity: 1;
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.selected-catalog {
 		grid-row: 3;
 	}

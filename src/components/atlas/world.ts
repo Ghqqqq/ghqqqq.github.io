@@ -11,6 +11,7 @@ import { fieldQuietWeights, terrainFieldWeights } from "./field-lighting";
 import { layoutFieldTags } from "./field-tags";
 import { createLeaderLayer } from "./leader-layer";
 import { canExploreScene, needsAmbientFrames } from "./render-policy";
+import { createResearchTrail } from "./research-trail";
 import { beginScanPulse, type ScanPulse, sampleScanPulse } from "./scan-pulse";
 import {
 	beginSurfaceReveal,
@@ -303,79 +304,7 @@ export async function createAtlasWorld(
 		color: 0xdae3ff,
 		fog: false,
 	});
-	const routes: {
-		field: FieldId;
-		curve: InstanceType<typeof THREE.CatmullRomCurve3>;
-		material: InstanceType<typeof THREE.MeshBasicMaterial>;
-		stream: InstanceType<typeof THREE.ShaderMaterial>;
-		marker: InstanceType<typeof THREE.Mesh>;
-	}[] = [];
 	const origin = new THREE.Vector3(0, elevation(0, 7) + 0.06, 7);
-	const originMark = new THREE.Mesh(
-		new THREE.CylinderGeometry(0.15, 0.15, 0.07, 24),
-		markerMaterial,
-	);
-	originMark.position.copy(origin);
-	scene.add(originMark);
-	for (const field of fields) {
-		const points = [];
-		for (let i = 0; i <= 120; i++) {
-			const t = i / 120;
-			const x =
-				field.x * t +
-				Math.sin(t * Math.PI) *
-					(field.id === "applications"
-						? 2
-						: field.id === "foundations"
-							? -1.2
-							: 1.4);
-			const z = 7 + (field.z - 7) * t;
-			points.push(new THREE.Vector3(x, elevation(x, z) + 0.065, z));
-		}
-		const curve = new THREE.CatmullRomCurve3(points);
-		const material = new THREE.MeshBasicMaterial({
-			color: 0xf5ff65,
-			fog: false,
-			transparent: true,
-			opacity: 0.82,
-		});
-		scene.add(
-			new THREE.Mesh(
-				new THREE.TubeGeometry(curve, 200, 0.018, 5, false),
-				material,
-			),
-		);
-		const stream = new THREE.ShaderMaterial({
-			transparent: true,
-			depthWrite: false,
-			uniforms: {
-				clock: { value: 0 },
-				seed: { value: routes.length * 0.3 },
-				strength: { value: 1 },
-				color: { value: new THREE.Color(0xf5ff9b) },
-			},
-			vertexShader: `varying float pathPosition; void main(){ pathPosition=uv.x; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-			fragmentShader: `uniform float clock; uniform float seed; uniform float strength; uniform vec3 color; varying float pathPosition; void main(){ float tail=pow(1.0-fract(pathPosition-clock*0.035-seed),22.0); gl_FragColor=vec4(color,tail*strength);\n#include <colorspace_fragment>\n}`,
-		});
-		scene.add(
-			new THREE.Mesh(
-				new THREE.TubeGeometry(curve, 120, 0.047, 6, false),
-				stream,
-			),
-		);
-		const marker = new THREE.Mesh(
-			new THREE.SphereGeometry(0.06, 12, 8),
-			markerMaterial,
-		);
-		scene.add(marker);
-		routes.push({ field: field.id, curve, material, marker, stream });
-		const summit = new THREE.Mesh(
-			new THREE.CylinderGeometry(0.11, 0.11, 0.04, 20),
-			markerMaterial,
-		);
-		summit.position.set(field.x, elevation(field.x, field.z) + 0.06, field.z);
-		scene.add(summit);
-	}
 	const selected = papers.filter((paper) => paper.selected);
 	const paperPositions = new Map<string, InstanceType<typeof THREE.Vector3>>();
 	const paperMarkers = new Map<string, InstanceType<typeof THREE.Mesh>>();
@@ -397,6 +326,15 @@ export async function createAtlasWorld(
 			paperMarkers.set(paper.id, mark);
 		});
 	}
+	const trail = createResearchTrail(
+		THREE,
+		selected,
+		paperPositions,
+		elevation,
+		fieldQuiet,
+		root.querySelector<HTMLElement>("[data-atlas-annotations]")!,
+	);
+	if (trail) scene.add(trail.group);
 	// Unselected papers are revealed only while reading; unclassified work stays near the origin.
 	for (const [index, paper] of papers.filter((p) => !p.selected).entries()) {
 		const field = fields.find((f) => f.id === fieldForPaper(paper));
@@ -476,6 +414,9 @@ export async function createAtlasWorld(
 	const previewLeader = leaderLayer.leader("preview", false);
 	const catalogLeader = leaderLayer.leader("link");
 	const readingLeader = leaderLayer.leader("reading");
+	const surveyYearLeaders = new Map(
+		selected.map((paper) => [paper.id, leaderLayer.leader("preview", false)]),
+	);
 	const state: WorldState = {
 		phase: "overview",
 		field: null,
@@ -540,6 +481,9 @@ export async function createAtlasWorld(
 		offsetX: number;
 		offsetY: number;
 	};
+	let surveyMove: { start: Pose; started: number } | null = null;
+	const planView = () => state.phase === "research" && !state.reading;
+	const sceneVisible = () => isCobaltPhase(state.phase);
 	const readerDirection = new THREE.Vector3(8, 7.5, 14).normalize();
 	let flight: {
 		edge: (typeof lineages)[number];
@@ -562,21 +506,30 @@ export async function createAtlasWorld(
 		listeners.push(() => target.removeEventListener(type, handler, options));
 	}
 	const sceneFrames = {
-		overview: root.querySelector<HTMLElement>('[data-scene-frame="overview"]')!,
-		research: root.querySelector<HTMLElement>('[data-scene-frame="research"]')!,
+		overview: root.querySelector<HTMLElement>('[data-scene-frame="overview"]'),
+		research: root.querySelector<HTMLElement>('[data-scene-frame="research"]'),
 	};
+	function sceneBox() {
+		if (state.phase !== "overview" && state.phase !== "research") return;
+		const box = sceneFrames[state.phase]?.getBoundingClientRect();
+		return box && box.width > 0 && box.height > 0 ? box : undefined;
+	}
 	let sceneCenterY = innerHeight * 0.5;
 	function composeCamera(pose: Pose, readingId = state.reading) {
 		if (state.phase !== "overview" && state.phase !== "research") return;
-		const box = sceneFrames[state.phase].getBoundingClientRect();
-		const mobile = innerWidth <= 760;
+		const box = sceneBox();
+		if (!box || !sceneVisible()) return;
+		const mobile = innerWidth <= 860;
 		const reader = document.querySelector<HTMLElement>("[data-atlas-reader]");
 		const readingWidth =
 			innerWidth - (reader?.offsetWidth ?? Math.min(760, innerWidth * 0.57));
 		const width = readingId ? readingWidth * 0.92 : box.width;
 		const height = readingId
 			? innerHeight * 0.75
-			: Math.min(box.height, innerHeight * 0.79);
+			: Math.min(
+					box.height,
+					innerHeight * (planView() && !mobile ? 0.64 : 0.79),
+				);
 		const centerX = readingId ? readingWidth / 2 : box.left + box.width / 2;
 		sceneCenterY =
 			mobile && !readingId ? box.top + box.height / 2 : innerHeight * 0.49;
@@ -597,7 +550,7 @@ export async function createAtlasWorld(
 		);
 		const subjects = paperPoint
 			? [{ x: paperPoint.x, z: paperPoint.z }]
-			: focused && state.phase === "research" && !state.index
+			: focused && state.phase === "research" && !state.index && !planView()
 				? [focused]
 				: fields;
 		let distance = 0;
@@ -633,7 +586,7 @@ export async function createAtlasWorld(
 					focused.z,
 				),
 			);
-		if (!focused && !paperPoint) includePoint(origin.clone());
+		if ((!focused || planView()) && !paperPoint) includePoint(origin.clone());
 		pose.eye.copy(pose.look).addScaledVector(direction, Math.max(15, distance));
 	}
 	function cameraPose(readingId = state.reading): Pose {
@@ -643,12 +596,17 @@ export async function createAtlasWorld(
 		let targetOffsetX = pose.offsetX,
 			targetOffsetY = pose.offsetY;
 		const field = fields.find((f) => f.id === state.field);
-		const mobile = innerWidth <= 760;
+		const mobile = innerWidth <= 860;
 		if (state.phase === "overview") {
 			targetEye.set(14, 13, 24);
 			targetLook.set(0, 1.2, 0.4);
 			targetOffsetX = -0.21;
 			targetOffsetY = 0.02;
+		} else if (planView()) {
+			targetLook.set(0, 1.2, -1);
+			targetEye.set(0, 32, 3);
+			targetOffsetX = -0.2;
+			targetOffsetY = 0;
 		} else if (state.phase === "research" && field && !state.index) {
 			targetLook.set(field.x, elevation(field.x, field.z) * 0.6, field.z);
 			targetEye.set(field.x + 8, 9, field.z + 14);
@@ -756,10 +714,7 @@ export async function createAtlasWorld(
 			mesh.visible =
 				!!connected ||
 				state.reading === id ||
-				(!!paper.selected &&
-					state.phase === "research" &&
-					!state.index &&
-					(!state.field || fieldForPaper(paper) === state.field));
+				(!!paper.selected && state.phase === "research" && !state.index);
 		}
 		const readingPaper = papers.find((p) => p.id === state.reading);
 		if (readingPaper) {
@@ -784,11 +739,18 @@ export async function createAtlasWorld(
 	}
 	function projectLabels() {
 		let previewVisible = false;
+		const plan = planView();
+		const box = sceneBox();
 		const active =
 			(state.phase === "overview" || state.phase === "research") &&
 			!state.reading &&
 			!state.index &&
-			innerWidth > 760;
+			(innerWidth > 860 || plan);
+		trail?.project(
+			camera,
+			!state.reading && !state.index && !plan && sceneVisible(),
+			box,
+		);
 		const summits = fieldLabels.map((label, slot) => {
 			const field = fields.find((f) => f.id === label.dataset.fieldPin)!;
 			const point = new THREE.Vector3(
@@ -800,24 +762,46 @@ export async function createAtlasWorld(
 			const y = (-point.y * 0.5 + 0.5) * innerHeight;
 			label.hidden =
 				!active ||
-				!!state.field ||
+				(!!state.field && !plan) ||
 				point.z > 1 ||
-				x < innerWidth * 0.46 ||
-				x > innerWidth - 40 ||
-				y < 150 ||
-				y > innerHeight - 80;
+				(plan
+					? !box || box.bottom < 100 || box.top > innerHeight - 80
+					: x < innerWidth * 0.46 ||
+						x > innerWidth - 40 ||
+						y < 150 ||
+						y > innerHeight - 80);
 			if (label.hidden) fieldLeaders.get(field.id)!.hide();
 			return { label, field, slot, x, y };
 		});
 		const shownSummits = summits.filter((summit) => !summit.label.hidden);
 		const tags = layoutFieldTags(shownSummits, innerWidth, fields.length);
 		shownSummits.forEach(({ label, field, x, y }, index) => {
+			const slot = fields.findIndex((item) => item.id === field.id);
+			if (plan && box) {
+				const compact = innerWidth <= 860;
+				const inset = innerWidth <= 860 ? 0 : 28;
+				const gap = compact ? 8 : 16;
+				const width = (box.width - inset * 2 - gap * 2) / 3;
+				const left = box.left + inset + slot * (width + gap);
+				// Fixed furniture stays below the caption throughout the camera move.
+				const top = box.top + (innerWidth <= 860 ? 8 : 64);
+				label.style.width = `${width}px`;
+				label.style.left = `${left}px`;
+				label.style.top = `${top}px`;
+				const band = top + label.offsetHeight + 5;
+				const center = left + width / 2;
+				fieldLeaders
+					.get(field.id)!
+					.show(`M${center} ${band}L${x} ${y - 6}`, { x, y });
+				return;
+			}
 			const tag = tags[index];
 			label.style.width = `${tag.width}px`;
 			label.style.left = `${tag.left}px`;
 			label.style.top = `${tag.band - label.offsetHeight}px`;
 			fieldLeaders.get(field.id)!.show(tag.leader, { x, y });
 		});
+		const surveyYears: { x: number; y: number }[] = [];
 		for (const label of paperLabels) {
 			const paper = selected.find((p) => p.id === label.dataset.paperPin)!;
 			const point = paperPositions.get(paper.id)!.clone().project(camera);
@@ -826,15 +810,45 @@ export async function createAtlasWorld(
 			label.hidden =
 				!active ||
 				state.phase !== "research" ||
-				!state.field ||
-				fieldForPaper(paper) !== state.field ||
-				x < innerWidth * 0.44 ||
-				x > innerWidth - 40 ||
+				(!plan && !state.field) ||
+				(!plan && fieldForPaper(paper) !== state.field) ||
+				x < (plan && innerWidth <= 860 ? 20 : innerWidth * 0.44) ||
+				x > innerWidth - (plan && innerWidth <= 860 ? 20 : 40) ||
 				y < 100 ||
 				y > innerHeight - 75 ||
 				point.z > 1;
 			label.style.left = `${x}px`;
 			label.style.top = `${y}px`;
+			const yearLeader = surveyYearLeaders.get(paper.id);
+			yearLeader?.hide();
+			if (plan && !label.hidden) {
+				const candidates = [0, 20, 40, 60].flatMap((offset) => [
+					{ x: x + 7, y: y + 8 + offset },
+					{ x: x + 7, y: y - 24 - offset },
+					{ x: x - 41, y: y + 8 + offset },
+					{ x: x - 41, y: y - 24 - offset },
+				]);
+				const position =
+					candidates.find(
+						(candidate) =>
+							candidate.x > 16 &&
+							candidate.x < innerWidth - 48 &&
+							candidate.y > 80 &&
+							candidate.y < innerHeight - 95 &&
+							!surveyYears.some(
+								(other) =>
+									Math.abs(candidate.x - other.x) < 42 &&
+									Math.abs(candidate.y - other.y) < 20,
+							),
+					) ?? candidates[1];
+				surveyYears.push(position);
+				label.style.setProperty("--survey-label-x", `${position.x - x + 21}px`);
+				label.style.setProperty("--survey-label-y", `${position.y - y + 21}px`);
+				const endX = Math.max(position.x, Math.min(position.x + 34, x));
+				const endY = Math.max(position.y, Math.min(position.y + 16, y));
+				if (Math.hypot(endX - x, endY - y) > 18)
+					yearLeader?.show(`M${x} ${y}L${endX} ${endY}`);
+			}
 			if (!label.hidden && state.previewPaper === paper.id) {
 				previewVisible = true;
 				paperPreview.hidden = false;
@@ -937,6 +951,7 @@ export async function createAtlasWorld(
 	function frame(now: number) {
 		if (disposed || contextLost) return;
 		raf = 0;
+		if (!sceneVisible()) return;
 		if (now < nextFrameAt) {
 			raf = requestAnimationFrame(frame);
 			return;
@@ -951,23 +966,26 @@ export async function createAtlasWorld(
 		}
 		if (ambientMotion) time += dt;
 		if (
-			innerWidth <= 760 &&
+			innerWidth <= 860 &&
 			!state.reading &&
 			(state.phase === "overview" || state.phase === "research")
 		) {
-			const box = sceneFrames[state.phase].getBoundingClientRect();
-			sceneCenterY = box.top + box.height / 2;
-			targetOffsetY = 0.5 - sceneCenterY / innerHeight;
+			const box = sceneBox();
+			if (box) {
+				sceneCenterY = box.top + box.height / 2;
+				targetOffsetY = 0.5 - sceneCenterY / innerHeight;
+			}
 		}
-		const blend = !hasRendered || reduced.matches ? 1 : 1 - Math.exp(-dt * 4.2);
+		const blend =
+			!hasRendered || reduced.matches || paused ? 1 : 1 - Math.exp(-dt * 4.2);
 		const inputBlend =
 			!hasRendered || reduced.matches ? 1 : 1 - Math.exp(-dt * 11);
 		fieldQuiet.lerp(
 			targetFieldQuiet,
 			!hasRendered || paused || reduced.matches ? 1 : inputBlend,
 		);
-		const pointerX = ambientMotion ? pointer.x : 0;
-		const pointerY = ambientMotion ? pointer.y : 0;
+		const pointerX = ambientMotion && !planView() ? pointer.x : 0;
+		const pointerY = ambientMotion && !planView() ? pointer.y : 0;
 		drag = THREE.MathUtils.lerp(drag, targetDrag, inputBlend);
 		easedPointer.x = THREE.MathUtils.lerp(easedPointer.x, pointerX, inputBlend);
 		easedPointer.y = THREE.MathUtils.lerp(easedPointer.y, pointerY, inputBlend);
@@ -975,6 +993,26 @@ export async function createAtlasWorld(
 		look.lerp(targetLook, blend);
 		offsetX = THREE.MathUtils.lerp(offsetX, targetOffsetX, blend);
 		offsetY = THREE.MathUtils.lerp(offsetY, targetOffsetY, blend);
+		if (surveyMove) {
+			const t =
+				paused || reduced.matches
+					? 1
+					: Math.min(1, (now - surveyMove.started) / 1250);
+			const eased = t * t * (3 - 2 * t);
+			eye.copy(surveyMove.start.eye).lerp(targetEye, eased);
+			look.copy(surveyMove.start.look).lerp(targetLook, eased);
+			offsetX = THREE.MathUtils.lerp(
+				surveyMove.start.offsetX,
+				targetOffsetX,
+				eased,
+			);
+			offsetY = THREE.MathUtils.lerp(
+				surveyMove.start.offsetY,
+				targetOffsetY,
+				eased,
+			);
+			if (t === 1) surveyMove = null;
+		}
 		if (flight) {
 			const active = flight;
 			const t = Math.max(
@@ -1071,27 +1109,8 @@ export async function createAtlasWorld(
 			blend,
 		);
 		gridMaterial.opacity = blue ? 0.085 : 0;
-		originMark.visible = blue;
 		markerMaterial.visible = blue;
-		routes.forEach((route, index) => {
-			const active = state.hovered ?? state.field;
-			route.material.opacity = blue
-				? !active || active === route.field
-					? 0.55
-					: 0.12
-				: 0;
-			route.stream.uniforms.clock.value = time;
-			route.stream.uniforms.strength.value =
-				blue && !state.index
-					? !active || active === route.field
-						? 1
-						: 0.18
-					: 0;
-			route.marker.position.copy(
-				route.curve.getPointAt((time * 0.035 + index * 0.3) % 1),
-			);
-			route.marker.visible = blue && !state.index;
-		});
+		trail?.update(time, blue && !state.index);
 		let markersSettling = false;
 		for (const [id, marker] of paperMarkers) {
 			const edge =
@@ -1118,6 +1137,7 @@ export async function createAtlasWorld(
 				terrainMaterial.uniforms.contourMode.value,
 			);
 			root.dataset.surfaceAnimating = String(!!surfaceReveal);
+			root.dataset.surveyMoving = String(!!surveyMove);
 			root.dataset.renderCount = String(renderCount);
 			root.dataset.cameraLook = JSON.stringify(
 				look.toArray().map((n) => Math.round(n * 100) / 100),
@@ -1203,16 +1223,18 @@ export async function createAtlasWorld(
 				0.001;
 		root.dataset.sceneActivity = flight
 			? "travel"
-			: surfaceReveal
-				? "surface"
-				: scan
-					? "scan"
-					: settling
-						? "settling"
-						: ambientMotion
-							? "ambient"
-							: "rest";
-		const transient = flight || surfaceReveal || scan || settling;
+			: surveyMove
+				? "survey"
+				: surfaceReveal
+					? "surface"
+					: scan
+						? "scan"
+						: settling
+							? "settling"
+							: ambientMotion
+								? "ambient"
+								: "rest";
+		const transient = flight || surveyMove || surfaceReveal || scan || settling;
 		if (!document.hidden && (transient || ambientMotion)) {
 			nextFrameAt = now + (transient ? 0 : 1000 / 30 - 0.5);
 			raf = requestAnimationFrame(frame);
@@ -1232,12 +1254,19 @@ export async function createAtlasWorld(
 	}
 	function invalidate() {
 		nextFrameAt = 0;
-		if (!raf && !document.hidden && !disposed && !contextLost) {
+		if (
+			!raf &&
+			!document.hidden &&
+			!disposed &&
+			!contextLost &&
+			sceneVisible()
+		) {
 			last = performance.now();
 			raf = requestAnimationFrame(frame);
 		}
 	}
 	function resize() {
+		surveyMove = null;
 		renderer.setSize(innerWidth, innerHeight);
 		renderer.setPixelRatio(
 			Math.min(devicePixelRatio, innerWidth < 700 ? 1.35 : 1.65),
@@ -1254,7 +1283,10 @@ export async function createAtlasWorld(
 		window,
 		"scroll",
 		() => {
-			if (innerWidth <= 760 && canExploreScene(state)) invalidate();
+			if (!sceneVisible()) return;
+			if (innerWidth <= 860 && canExploreScene(state)) invalidate();
+			// Fixed labels follow the scene frame even when GPU motion is paused.
+			else if (hasRendered) projectLabels();
 		},
 		{ passive: true },
 	);
@@ -1270,6 +1302,7 @@ export async function createAtlasWorld(
 		if (
 			event.pointerType === "touch" ||
 			!canExploreScene(state) ||
+			planView() ||
 			(paused && !dragging)
 		)
 			return;
@@ -1287,8 +1320,9 @@ export async function createAtlasWorld(
 	listen(root, "pointerdown", ((event: PointerEvent) => {
 		if (
 			state.phase !== "research" ||
+			planView() ||
 			state.index ||
-			innerWidth <= 760 ||
+			innerWidth <= 860 ||
 			event.button !== 0 ||
 			event.pointerType === "touch" ||
 			!(event.target as Element).closest(".research-map-space")
@@ -1349,6 +1383,18 @@ export async function createAtlasWorld(
 	goals();
 	return {
 		setState(next) {
+			const phaseChanged =
+				next.phase !== undefined && next.phase !== state.phase;
+			const movingSurvey =
+				phaseChanged &&
+				(next.phase === "research" ||
+					(state.phase === "research" && next.phase === "overview")) &&
+				hasRendered &&
+				!paused &&
+				!reduced.matches;
+			const start = movingSurvey
+				? { eye: eye.clone(), look: look.clone(), offsetX, offsetY }
+				: null;
 			const surfaceChanged =
 				next.surface !== undefined && next.surface !== state.surface;
 			const cameraChanged =
@@ -1357,13 +1403,16 @@ export async function createAtlasWorld(
 				(next.index !== undefined && next.index !== state.index) ||
 				(next.reading !== undefined && next.reading !== state.reading);
 			if (cameraChanged) {
+				surveyMove = null;
 				cancelTrace();
 				if (next.reading && !state.reading) {
-					readerDirection
-						.copy(eye)
-						.sub(look)
-						.applyAxisAngle(new THREE.Vector3(0, 1, 0), drag)
-						.normalize();
+					if (planView()) readerDirection.set(8, 7.5, 14).normalize();
+					else
+						readerDirection
+							.copy(eye)
+							.sub(look)
+							.applyAxisAngle(new THREE.Vector3(0, 1, 0), drag)
+							.normalize();
 				}
 				targetDrag = 0;
 				pointer.x = 0;
@@ -1372,6 +1421,7 @@ export async function createAtlasWorld(
 			}
 			const surveyed =
 				hasRendered &&
+				!paused &&
 				!reduced.matches &&
 				!scan?.conceals &&
 				!state.reading &&
@@ -1381,6 +1431,19 @@ export async function createAtlasWorld(
 					? fields.find((f) => f.id === next.field)
 					: null;
 			Object.assign(state, next);
+			root.toggleAttribute("data-survey-plan", planView());
+			if (!sceneVisible()) {
+				cancelAnimationFrame(raf);
+				raf = 0;
+				scan = null;
+				scanRing.visible = false;
+				terrainMaterial.uniforms.scanConceal.value = 0;
+				terrainMaterial.uniforms.scanEdge.value = 0;
+				settleSurface();
+				root.dataset.sceneActivity = "hidden";
+				if (cameraChanged) adoptPose(cameraPose());
+				return;
+			}
 			if (surveyed)
 				startScan(surveyed.x, surveyed.z, {
 					radius: 8,
@@ -1392,6 +1455,9 @@ export async function createAtlasWorld(
 			if (!canExploreScene(state)) settleSurface();
 			if (cameraChanged) goals();
 			else appearance();
+			if (start) surveyMove = { start, started: performance.now() };
+			// Update the plate furniture before the next GPU frame.
+			if (cameraChanged && hasRendered) projectLabels();
 		},
 		captureView() {
 			return {
@@ -1414,6 +1480,7 @@ export async function createAtlasWorld(
 			)
 				return;
 			cancelTrace();
+			surveyMove = null;
 			targetDrag = view.drag;
 			pointer.x = 0;
 			pointer.y = 0;
@@ -1435,9 +1502,10 @@ export async function createAtlasWorld(
 			);
 			if (
 				!edge ||
+				!sceneVisible() ||
 				contextLost ||
 				reduced.matches ||
-				innerWidth <= 760 ||
+				innerWidth <= 860 ||
 				document.hidden
 			)
 				return Promise.resolve(false);
@@ -1501,6 +1569,7 @@ export async function createAtlasWorld(
 			});
 			renderer.dispose();
 			leaderLayer.dispose();
+			trail?.dispose();
 			renderer.domElement.remove();
 		},
 	};

@@ -70,7 +70,7 @@ test("decoded text keeps its length and spaces and settles on the original", () 
 
 test("cobalt chapters match the published phase order", () => {
 	assert.deepEqual(phases, ["overview", "research", "journey", "awards", "service"]);
-	assert.deepEqual(phases.filter(isCobaltPhase), ["overview", "research", "awards"]);
+	assert.deepEqual(phases.filter(isCobaltPhase), ["overview", "research"]);
 });
 
 test("the homepage ships the survey layer with accessible, motion-safe hooks", async () => {

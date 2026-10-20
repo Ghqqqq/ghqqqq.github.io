@@ -54,7 +54,7 @@ export const phases: readonly Phase[] = [
 ];
 /** Chapters drawn on the cobalt field; the rest use the reading surface. */
 export const isCobaltPhase = (phase: Phase) =>
-	phase === "overview" || phase === "research" || phase === "awards";
+	phase === "overview" || phase === "research";
 export type Paper = {
 	id: string;
 	title: string;

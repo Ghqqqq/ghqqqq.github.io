@@ -8,6 +8,7 @@ import {
 	fields,
 	type Paper,
 } from "../components/atlas/atlas-data";
+import FieldLog from "../components/atlas/FieldLog.astro";
 import LineageLink from "../components/atlas/LineageLink.astro";
 import SelectedPublications from "../components/atlas/SelectedPublications.astro";
 import SurfaceControls from "../components/atlas/SurfaceControls.astro";
@@ -19,6 +20,7 @@ import Layout from "../layouts/Layout.astro";
 import "../components/atlas/atlas.css";
 import "../components/atlas/atlas-details.css";
 import "../components/atlas/atlas-survey.css";
+import "../components/atlas/notebook.css";
 
 const [publications, about, experience, awards, services] = await Promise.all([
 	getCollection("publications"),
@@ -83,7 +85,7 @@ const coordinate = "31.2304° N · 121.4737° E";
 		<div class="opening-crosshair" aria-hidden="true"><i></i><i></i><span>Atlas / Research terrain</span><span data-opening-coordinate>{coordinate}</span></div>
 		<div class="atlas-annotations" data-atlas-annotations>
 			{fields.map(field => <button class="field-pin" data-field-pin={field.id} data-select-field={field.id} type="button"><span class="field-pin-number">{field.number}</span><span class="field-pin-name">{field.short}</span><span class="field-pin-count">{selected.filter(p => p.category === field.category).length} selected works</span></button>)}
-			{selected.map(paper => <button class="paper-pin" data-paper-pin={paper.id} data-read-paper={paper.id} type="button" aria-label={`${paper.title}, ${paper.venueShort ?? paper.venue}, ${paper.year}`}><span class="paper-pin-dot"></span></button>)}
+			{selected.map(paper => <button class="paper-pin" data-paper-pin={paper.id} data-survey-year={paper.year} data-read-paper={paper.id} type="button" aria-label={`${paper.title}, ${paper.venueShort ?? paper.venue}, ${paper.year}`}><span class="paper-pin-dot"></span></button>)}
 			<div class="paper-preview" data-paper-preview aria-hidden="true" hidden><span data-preview-meta></span><strong data-preview-title></strong></div>
 			<div class="reading-map-label" data-reading-map-label aria-hidden="true" hidden><span data-reading-map-meta></span><strong data-reading-map-title></strong></div>
 		</div>
@@ -113,7 +115,7 @@ const coordinate = "31.2304° N · 121.4737° E";
 		</section>
 
 		<section id="research" class="atlas-research" data-atlas-section="research">
-			<div class="research-map-space" data-scene-frame="research" aria-hidden="true"><AtlasPoster /><SurveyFrame caption="Fig. 02 — Field survey" meta="Drag to orbit · select a field to descend" /></div>
+			<div class="research-map-space" data-scene-frame="research" aria-hidden="true"><AtlasPoster survey /><SurveyFrame caption="Plate II — Field survey / Plan view" /></div>
 			<header class="research-heading"><div><p class="atlas-overline">01 / Research &amp; selected work</p><h2>Research Atlas</h2></div><div class="view-control" role="group" aria-label="Publication view"><button type="button" data-view-button="map" aria-pressed="true" title="Atlas view" aria-label="Atlas view"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15M15 6v15" /></svg></button><button type="button" data-view-button="index" aria-pressed="false" title="Publication index" aria-label="Publication index"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" /></svg></button></div></header>
 			<SelectedPublications papers={selected} />
 			<div class="publication-index" data-publication-index>
@@ -121,16 +123,22 @@ const coordinate = "31.2304° N · 121.4737° E";
 				{papers.map(paper => <a href={`/publications/${paper.id}`} class="index-paper" data-read-paper={paper.id} data-index-paper data-search-text={`${paper.title} ${paper.authors} ${paper.year} ${paper.venue}`.toLowerCase()}><span class="paper-year">{paper.year}</span><span><h3>{paper.title}</h3><p>{paper.authors}</p><small>{paper.venue}</small></span><span aria-hidden="true">↗</span></a>)}
 				<p data-search-empty hidden>No matching publications.</p>
 			</div>
+			<aside class="survey-plate-note" aria-label="Survey plate key">
+				<p><span class="survey-plate-number">Plate II</span> Field survey <span aria-hidden="true">/</span> Plan view</p>
+				<p><span class="survey-plate-trail" aria-hidden="true"></span> Selected work, oldest → newest</p>
+				<small>Relief and positions illustrative · trail follows publication years.</small>
+			</aside>
 			<div class="map-caption"><span data-map-caption>Reinforcement Learning &amp; Bandits</span><SurfaceControls context="research" /><div><button type="button" data-reset-camera aria-label="Reset map view" title="Reset map view"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7" /></svg></button><button type="button" data-toggle-motion aria-label="Pause scene motion" title="Pause scene motion" aria-pressed="false"><svg data-pause-icon width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg><svg data-play-icon hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m8 5 11 7-11 7Z" /></svg></button></div></div>
 		</section>
 
 		<section id="journey" class="atlas-journey reading-chapter" data-atlas-section="journey">
+			<FieldLog />
 			<div class="chapter-intro"><p class="atlas-overline">02 / In practice</p><h2>Ideas into<br /><em>experience.</em></h2></div>
 			<div class="journey-content">
 				<div class="atlas-about"><About /></div>
 				<div class="journey-entries">
 					{experienceItems.map(({data}) => <article class="journey-entry">
-						<div class="journey-date"><span>{data.period.split(".")[0]}</span><small>{data.period}</small></div>
+						<div class="journey-date"><small>{data.period}</small></div>
 						<div>
 							<p class="atlas-overline">{data.title}</p>
 							<h3 class="journey-organization">{data.logo === "tencent" ? <TencentWordmark class="journey-tencent" /> : <>{data.logo === "analemma" && <span class="journey-analemma" aria-hidden="true" />}{data.logo === "ernie" && <ErnieMark class="journey-ernie" />}<span>{data.organization}</span></>}</h3>
@@ -142,14 +150,14 @@ const coordinate = "31.2304° N · 121.4737° E";
 			</div>
 		</section>
 
-		<section id="awards" class="atlas-awards" data-atlas-section="awards">
+		<section id="awards" class="atlas-awards reading-chapter" data-atlas-section="awards">
 			<header class="chapter-intro"><p class="atlas-overline">03 / Recognition</p><h2>Awards<span class="heading-period">.</span></h2></header>
 			<div class="atlas-award-ledger">{years.map(year => <div class="atlas-award-year"><span>{year}</span><ul>{awardItems.filter(item => (item.data.year ? String(item.data.year) : item.data.meta)===year).map(({data}) => <li><h3>{data.title}</h3>{data.year && data.meta && <span class:list={[data.meta.startsWith("Top") && "award-signal"]}>{data.meta}</span>}</li>)}</ul></div>)}</div>
 		</section>
 
 		<section id="service" class="atlas-service reading-chapter" data-atlas-section="service">
 			<header class="chapter-intro"><p class="atlas-overline">04 / Community</p><h2>Service<br /><em>&amp; teaching.</em></h2></header>
-			<div class="atlas-service-list">{serviceItems.map(({data}) => <article><div><span class="atlas-overline">{data.kind}</span><h3>{data.title}</h3><p>{data.meta}</p></div></article>)}</div>
+			<div class="atlas-service-list">{serviceItems.map(({data}) => <article><p class="notebook-margin">{data.meta.match(/\b\d{4}(?:[–-]\d{4})?\b/)?.[0] ?? data.kind}</p><div><span class="atlas-overline">{data.kind}</span><h3>{data.title}</h3><p>{data.meta}</p></div></article>)}</div>
 		</section>
 	</article>
 

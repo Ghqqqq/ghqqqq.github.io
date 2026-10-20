@@ -87,7 +87,7 @@
 [data-view="index"] .research-map-space .survey-frame {
 	display: none;
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
 	.survey-frame {
 		display: none;
 	}
@@ -224,15 +224,27 @@
 	min-width: 10ch;
 	margin-left: 10px;
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-timecode {
 	color: var(--home-surface-muted);
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-timecode-index {
 	color: var(--primary-light);
 }
-html:is([data-atlas-phase="journey"], [data-atlas-phase="service"])
+html:is(
+		[data-atlas-phase="journey"],
+		[data-atlas-phase="awards"],
+		[data-atlas-phase="service"]
+	)
 	.atlas-timecode
 	a[aria-current]::before {
 	background: var(--primary-light);
@@ -440,5 +452,162 @@ html[data-atlas-intro] .survey-frame span {
 	.atlas-leader[data-on],
 	.field-pin:not([hidden]) {
 		animation: none;
+	}
+}
+
+/* Plan-view plate furniture. */
+.survey-plate-note {
+	position: absolute;
+	right: var(--atlas-gutter);
+	bottom: 9rem;
+	z-index: 7;
+	width: calc(58% - var(--atlas-gutter));
+	padding: 16px 30px 0;
+	color: #c6d0f3;
+	font: 11px / 1.65 var(--font-mono);
+	letter-spacing: 0.025em;
+	pointer-events: none;
+}
+
+.survey-plate-note p {
+	margin: 0 0 5px;
+}
+
+.survey-plate-number {
+	color: #f4f0e8;
+	margin-right: 12px;
+}
+
+.survey-plate-note small {
+	font-size: 10px;
+	color: #b0bee9;
+}
+
+.survey-plate-trail {
+	display: inline-block;
+	width: 24px;
+	height: 1px;
+	margin-right: 8px;
+	vertical-align: middle;
+	background: #f5ff65;
+}
+
+[data-survey-plan] .research-map-space {
+	cursor: default;
+}
+
+.research-map-space .survey-frame-meta,
+[data-view="index"] .survey-plate-note {
+	display: none;
+}
+
+[data-survey-plan] .paper-pin::after {
+	content: attr(data-survey-year);
+	position: absolute;
+	top: var(--survey-label-y, 27px);
+	left: var(--survey-label-x, 26px);
+	padding: 2px 4px;
+	color: #edf1ff;
+	background: #1735d6;
+	font: 10px / 1.2 var(--font-mono);
+	letter-spacing: 0.02em;
+}
+
+[data-survey-plan] .paper-pin-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 0;
+}
+
+[data-survey-plan] .field-pin:not([hidden]) {
+	z-index: 2;
+	min-height: 96px;
+	padding: 10px 12px;
+	border-bottom: 1px solid #ffffff66;
+	background: #1735d6;
+	animation: none;
+}
+
+@media (max-width: 860px) {
+	.survey-plate-note {
+		position: relative;
+		inset: auto;
+		grid-column: 1;
+		grid-row: 3;
+		width: 100%;
+		padding: 0 0 12px;
+		border-bottom: 1px solid #ffffff33;
+	}
+
+	.selected-catalog {
+		grid-column: 1;
+		grid-row: 4;
+	}
+
+	.map-caption {
+		grid-column: 1;
+		grid-row: 5;
+	}
+
+	[data-survey-plan] .paper-pin:not([hidden]) {
+		display: grid;
+	}
+
+	[data-survey-plan] .field-pin:not([hidden]) {
+		display: block;
+		min-height: 56px;
+		padding: 6px 4px;
+	}
+
+	[data-survey-plan] .field-pin-name {
+		font: 11px / 1.2 var(--font-sans);
+	}
+
+	[data-survey-plan] .field-pin-number {
+		font-size: 8px;
+		margin-bottom: 4px;
+	}
+
+	[data-survey-plan] .field-pin-count {
+		display: none;
+	}
+}
+
+/* The notebook has no scene; formulas remain independent. */
+.atlas-experience[data-scene-visible="false"] .atlas-world {
+	opacity: 0;
+	visibility: hidden;
+}
+.atlas-experience[data-scene-visible="false"] .atlas-annotations {
+	display: none;
+}
+.atlas-experience[data-scene-visible="false"] .atlas-poster {
+	visibility: hidden;
+}
+.research-trail-year {
+	position: absolute;
+	padding: 2px 4px;
+	color: #f5ff65;
+	background: #1735d6;
+	border-left: 1px solid #f5ff65;
+	font: 11px / 1.25 var(--font-mono);
+	letter-spacing: 0.02em;
+	pointer-events: none;
+}
+.atlas-experience[data-motion="paused"] .atlas-world {
+	transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.atlas-world {
+		transition: none;
+	}
+	/* Settle chapter colors even when the scene's frame loop is at rest. */
+	.atlas-manuscript,
+	.atlas-timecode,
+	.atlas-timecode a::before,
+	.atlas-chapters,
+	.atlas-chapters a,
+	body.page-home #theme-toggle {
+		transition-property: none;
 	}
 }

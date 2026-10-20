@@ -46,6 +46,23 @@ const awards = defineCollection({
 	}),
 });
 
+const fieldLog = defineCollection({
+	loader: file("src/content/field-log.json"),
+	schema: z.object({
+		id: z.string(),
+		date: z.string().regex(/^\d{4}(?:\.(?:0[1-9]|1[0-2]))?$/),
+		kind: z.enum(["position", "paper", "award", "talk", "news"]),
+		text: z.string(),
+		href: z
+			.string()
+			.refine(
+				(value) => /^\/(?!\/)/.test(value) || /^https?:\/\//.test(value),
+				"Use a site path or an HTTP(S) URL",
+			)
+			.optional(),
+	}),
+});
+
 const experience = defineCollection({
 	loader: file("src/content/experience.json"),
 	schema: z.object({
@@ -128,6 +145,7 @@ const projects = defineCollection({
 });
 
 export const collections = {
+	fieldLog,
 	awards,
 	experience,
 	serviceTeaching,

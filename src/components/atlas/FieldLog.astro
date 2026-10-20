@@ -1,0 +1,34 @@
+---
+import { getCollection } from "astro:content";
+import sourceEntries from "../../content/field-log.json";
+import { sortFieldLog } from "./field-log";
+
+// Content-store iteration is not editorial order. Resolve the validated records
+// in file order so equal dates stay in the order chosen by the owner.
+const records = new Map(
+	(await getCollection("fieldLog")).map(({ id, data }) => [id, data]),
+);
+const entries = sortFieldLog(
+	sourceEntries.map(({ id }) => records.get(id)!),
+).slice(0, 6);
+---
+
+<div class="field-log" role="region" aria-labelledby="field-log-title">
+	<header>
+		<p class="atlas-overline">Recent entries</p>
+		<h3 id="field-log-title">Field log</h3>
+	</header>
+	<ol class="field-log-list">
+		{entries.map(entry => (
+			<li data-field-log-entry={entry.id}>
+				<time datetime={entry.date.replace(".", "-")}>{entry.date}</time>
+				<div>
+					<span class="field-log-kind">{entry.kind}</span>
+					{entry.href
+						? <a href={entry.href}>{entry.text}<span class="field-log-arrow" aria-hidden="true"> ↗</span></a>
+						: <p>{entry.text}</p>}
+				</div>
+			</li>
+		))}
+	</ol>
+</div>

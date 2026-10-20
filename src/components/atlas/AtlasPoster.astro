@@ -1,14 +1,19 @@
 ---
 import Desktop from "../../assets/atlas/poster-desktop.jpg";
 import Mobile from "../../assets/atlas/poster-mobile.jpg";
+import SurveyDesktop from "../../assets/atlas/survey-desktop.jpg";
+import SurveyMobile from "../../assets/atlas/survey-mobile.jpg";
 
 interface Props {
 	priority?: boolean;
+	survey?: boolean;
 }
-const { priority = false } = Astro.props;
+const { priority = false, survey = false } = Astro.props;
+const desktop = survey ? SurveyDesktop : Desktop;
+const mobile = survey ? SurveyMobile : Mobile;
 ---
 
 <picture class="atlas-poster" aria-hidden="true">
-	<source media="(max-width: 760px)" srcset={Mobile.src} width={Mobile.width} height={Mobile.height} />
-	<img src={Desktop.src} width={Desktop.width} height={Desktop.height} alt="" decoding="async" loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} />
+	<source media="(max-width: 860px)" srcset={mobile.src} width={mobile.width} height={mobile.height} />
+	<img src={desktop.src} width={desktop.width} height={desktop.height} alt="" decoding="async" loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} />
 </picture>
