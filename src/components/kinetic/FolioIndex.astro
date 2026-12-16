@@ -1,0 +1,128 @@
+---
+interface Props {
+	section: "publications" | "projects";
+	count: number;
+	marks: { id: string; label: string; weight?: number }[];
+}
+const { section, count, marks } = Astro.props;
+const papers = section === "publications";
+---
+<header class="folio-index">
+	<div>
+		<div class="register mono">
+			<span>{papers ? "Research archive" : "Project catalogue"}</span>
+			<b>/</b>
+			{papers ? `${count} papers` : `${String(count).padStart(2, "0")} entries`}
+		</div>
+		<h1>{papers ? "Publications" : "Projects"}<span class="folio-dot">.</span></h1>
+	</div>
+	<nav class="scale" data-scale={section} aria-label={papers ? "Publication years" : "Project index"}>
+		<canvas aria-hidden="true"></canvas>
+		<div class="graduations">
+			{marks.map(({id, label, weight}, i) =>
+				<a class="mono" href={`#${id}`} data-weight={weight ?? 1}>
+					{!papers && <span>{String(i+1).padStart(2,"0")} / </span>}{label}
+				</a>
+			)}
+		</div>
+	</nav>
+</header>
+
+<script>
+	import { mountScale } from "./scale";
+	const scale = document.querySelector<HTMLElement>("[data-scale]");
+	if (scale) mountScale(scale);
+</script>
+
+<style>
+	.folio-index {
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr);
+		align-items: center;
+		column-gap: 6%;
+		padding-bottom: 48px;
+	}
+	.register {
+		display: flex;
+		align-items: baseline;
+		gap: 14px;
+		margin-bottom: 22px;
+		color: var(--dim);
+	}
+	.register span {
+		color: var(--red);
+	}
+	.register b {
+		font-weight: 400;
+		opacity: 0.6;
+	}
+	.folio-index h1 {
+		font-size: 128px;
+		line-height: 0.96;
+		margin-left: -0.025em;
+		white-space: nowrap;
+	}
+	.scale {
+		--scale-height: 145px;
+		position: relative;
+		align-self: center;
+		width: 100%;
+	}
+	.scale canvas {
+		position: absolute;
+		inset: 0 0 auto;
+		pointer-events: none;
+		display: block;
+		width: 100%;
+		height: var(--scale-height);
+	}
+	.graduations {
+		display: flex;
+		align-items: stretch;
+		text-align: center;
+		color: var(--dim);
+	}
+	.graduations a {
+		flex: 1;
+		position: relative;
+		padding: calc(var(--scale-height) + 12px) 0 4px;
+	}
+	.graduations a::before {
+		position: absolute;
+		content: "";
+		top: calc(var(--scale-height) - 6px);
+		left: 50%;
+		height: 11px;
+		width: 1px;
+		background: var(--red);
+	}
+	.graduations a:is(:focus-visible, :hover) {
+		color: var(--red);
+	}
+	@media (max-width: 1300px) {
+		.folio-index h1 { font-size: 108px; }
+		.scale { --scale-height: 126px; }
+	}
+	@media (max-width: 1080px) {
+		.folio-index h1 { font-size: 88px; }
+		.scale { --scale-height: 106px; }
+	}
+	@media (max-width: 860px) {
+		.folio-index { column-gap: 4%; padding: 6px 0 30px; }
+		.folio-index h1 { font-size: 72px; }
+		.register { gap: 9px; margin-bottom: 12px; }
+		.scale { --scale-height: 86px; }
+	}
+	@media (max-width: 700px) {
+		.folio-index { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 8px 0 18px; }
+		.graduations a { padding-bottom: 8px; }
+		.scale { --scale-height: 72px; }
+	}
+	@media (max-width: 410px) {
+		.folio-index h1 { font-size: 65px; }
+		.graduations span { display: none; }
+	}
+	@media (max-width: 359px) {
+		.folio-index h1 { font-size: 56px; }
+	}
+</style>

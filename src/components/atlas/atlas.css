@@ -90,14 +90,15 @@ html:has(.atlas-experience) {
 .atlas-experience[data-dragging] {
 	user-select: none;
 }
+.atlas-experience[data-scene-ready="true"] .opening-map-space {
+	pointer-events: auto;
+	touch-action: pan-y pinch-zoom;
+	cursor: grab;
+}
+.atlas-experience[data-dragging] .opening-map-space {
+	cursor: grabbing;
+}
 @media (min-width: 861px) {
-	.research-map-space {
-		pointer-events: auto !important;
-		cursor: grab;
-	}
-	.atlas-experience[data-dragging] .research-map-space {
-		cursor: grabbing;
-	}
 	html[data-atlas-phase="research"]
 		.atlas-experience:not([data-field="all"]):not([data-reading])
 		.atlas-world
@@ -315,7 +316,10 @@ html:is(
 	width: 250px;
 	pointer-events: none;
 	color: #f4f0e8;
-	text-shadow: 0 1px 3px #1735d6;
+	padding: .9rem 1.1rem;
+	border-left: 2px solid #f5ff65;
+	background: #071b75e8;
+	backdrop-filter: blur(8px);
 }
 .reading-map-label > span {
 	display: block;
@@ -1085,7 +1089,7 @@ body:has(.atlas-reader[open]) {
 		grid-column: 1;
 		grid-row: 2;
 		min-height: 0;
-		height: clamp(230px, 33svh, 320px);
+		height: clamp(240px, 65vw, 372px);
 	}
 	.opening-fields {
 		grid-template-columns: 1fr;
@@ -1168,7 +1172,7 @@ body:has(.atlas-reader[open]) {
 		inset: auto;
 		grid-row: 2;
 		width: 100%;
-		height: 290px;
+		height: clamp(314px, 45svh, 430px);
 	}
 	.research-heading h2 {
 		font-size: 3.2rem;

@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { otherEdition } from "../src/components/editions.ts";
+import { fields } from "../src/components/atlas/atlas-data.ts";
+import {
+	sectionFaces,
+	coastline,
+} from "../src/components/atlas/survey-base.ts";
+import { terrainElevation } from "../src/components/atlas/terrain.ts";
+
+const built = (path = "") =>
+	readFile(new URL(`../dist/${path}index.html`, import.meta.url), "utf8");
+
+test("only the neutral homepage uses the saved edition and legacy bookmarks", async () => {
+	const home = await built();
+	const scripts = Array.from(
+		home.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g),
+		(m) => m[1],
+	);
+	const preference = scripts.find(
+		(script) =>
+			script.includes("homepage-edition") &&
+			script.includes("location.replace"),
+	);
+	assert.ok(preference);
+	assert.ok(home.indexOf(preference) < home.indexOf("<body"));
+	for (const path of ["kinetic/", "atlas/"])
+		assert.ok(!(await built(path)).includes(preference));
+	for (const [choice, hash, search, expected] of [
+		[null, "", "", null],
+		["kinetic", "#research", "", null],
+		["atlas", "#awards", "?ref=cv", "/atlas/?ref=cv#awards"],
+		["atlas", "", "?view=assembly", null],
+		["atlas", "", "?view=robin", null],
+		["kinetic", "", "?surface=contours", "/atlas/?surface=contours"],
+		["kinetic", "#paper-ideatrail", "", "/atlas/#paper-ideatrail"],
+		[
+			"kinetic",
+			"#publications-agent-llm-alignment",
+			"",
+			"/atlas/#publications-agent-llm-alignment",
+		],
+		["denied", "#index", "", "/atlas/#index"],
+		["denied", "", "", null],
+	]) {
+		let route = null;
+		runInNewContext(preference, {
+			URLSearchParams,
+			location: {
+				hash,
+				search,
+				replace: (target) => {
+					route = target;
+				},
+			},
+			localStorage: {
+				getItem: () => {
+					if (choice === "denied") throw new Error("Storage disabled");
+					return choice;
+				},
+			},
+		});
+		assert.equal(route, expected);
+	}
+});
+
+test("switches preserve research directions, notebooks, year indices and article identifiers", async () => {
+	const home = await built(),
+		atlas = await built("atlas/");
+	for (const [kinetic, map] of [
+		["#about", "#profile"],
+		["#experience", "#practice"],
+		["#awards", "#awards"],
+		["#service", "#service"],
+		["#research", "#research"],
+	]) {
+		assert.ok(home.includes('id="' + kinetic.slice(1) + '"'));
+		assert.ok(atlas.includes('id="' + map.slice(1) + '"'));
+		assert.equal(otherEdition("kinetic", "/", kinetic), "/atlas/" + map);
+		assert.equal(otherEdition("atlas", "/atlas/", map), "/kinetic/" + kinetic);
+	}
+	for (const { id } of fields) {
+		const anchor = "#field-" + id;
+		assert.ok(home.includes('data-direction="' + id + '"'));
+		assert.equal(
+			otherEdition("atlas", "/atlas/", anchor),
+			"/kinetic/" + anchor,
+		);
+		assert.equal(
+			otherEdition("kinetic", "/kinetic", anchor),
+			"/atlas/" + anchor,
+		);
+	}
+	assert.equal(
+		otherEdition("atlas", "/atlas", "#paper-paper-1"),
+		"/kinetic/publications/paper-1/",
+	);
+	assert.equal(
+		otherEdition("atlas", "/atlas", "#index"),
+		"/kinetic/publications/",
+	);
+	assert.equal(
+		otherEdition("atlas", "/publications", "#publications-2026"),
+		"/kinetic/publications/#year-2026",
+	);
+	assert.equal(
+		otherEdition("kinetic", "/kinetic/publications/", "#year-2026"),
+		"/publications/#publications-2026",
+	);
+	assert.equal(
+		otherEdition(
+			"kinetic",
+			"/kinetic/projects/codex-overleaf-link/",
+			"#plates",
+		),
+		"/projects/codex-overleaf-link/#plates",
+	);
+});
+
+test("the cutaway meets the triangular height field and closes on desktop and mobile", () => {
+	for (const columns of [207, 345]) {
+		const rows = Math.round(((columns - 1) * 28) / 34) + 1;
+		const heights = Float32Array.from({ length: columns * rows }, (_, i) =>
+			terrainElevation(
+				((i % columns) * 34) / (columns - 1) - 17,
+				(Math.floor(i / columns) * 28) / (rows - 1) - 14,
+				fields,
+			),
+		);
+		const mesh = sectionFaces(heights, columns, rows);
+		assert.ok(mesh.length > 18 * 200);
+		assert.equal(mesh.length % 18, 0);
+		const ends = new Map();
+		for (let i = 0; i < mesh.length; i += 18) {
+			for (const j of [i, i + 3]) {
+				assert.equal(mesh[j + 1], Math.fround(coastline));
+				assert.ok(Number.isFinite(mesh[j]) && Number.isFinite(mesh[j + 2]));
+				const point = mesh[j].toFixed(5) + ":" + mesh[j + 2].toFixed(5);
+				ends.set(point, (ends.get(point) ?? 0) + 1);
+			}
+			assert.ok(mesh[i + 7] < 0);
+		}
+		assert.deepEqual(
+			[...ends].filter(([, degree]) => degree % 2 !== 0),
+			[],
+		);
+	}
+	assert.equal(sectionFaces(new Float32Array([0, 0, 0, 0]), 2, 2).length, 0);
+	assert.equal(sectionFaces(new Float32Array([1, 0, 0, 0]), 2, 2).length, 18);
+});
+
+test("every year stop is drawn from selected papers and maps to a visible control", async () => {
+	const atlas = await built("atlas/");
+	const data = JSON.parse(
+		atlas.match(
+			/<script[^>]*id="atlas-paper-data"[^>]*>([\s\S]*?)<\/script>/,
+		)[1],
+	);
+	const years = [
+		...new Set(data.filter((p) => p.selected).map((p) => p.year)),
+	].sort();
+	assert.deepEqual(
+		Array.from(atlas.matchAll(/data-trail-year="(\d+)"/g), (m) => Number(m[1])),
+		years,
+	);
+	assert.ok(
+		atlas.includes(
+			`max="${years.length - 1}" step="1" value="${years.length - 1}"`,
+		),
+	);
+	assert.match(
+		atlas,
+		/<input id="trail-through" aria-label="[^"]+" type="range"/,
+	);
+});

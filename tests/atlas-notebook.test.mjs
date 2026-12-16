@@ -8,7 +8,7 @@ import { orderTrailStops, routeTrailStops, trailSegmentsCross } from "../src/com
 const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("the trail visits every selected paper oldest first, continuing its field before minimizing travel", async () => {
-	const html = await read("dist/index.html");
+	const html = await read("dist/atlas/index.html");
 	const papers = JSON.parse(html.match(/id="atlas-paper-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
 	const stops = fields.flatMap(field => papers.filter(p => p.selected && fieldForPaper(p) === field.id).map((paper, index) => ({
 		id: paper.id, year: paper.year, field: field.id, order: papers.indexOf(paper),
@@ -66,7 +66,7 @@ test("the editable collection renders its latest six before the biography and ex
 	assert.match(config, /kind: z.enum\(\["position", "paper", "award", "talk", "news"\]\)/);
 	assert.equal(entries.length, 8);
 	assert.equal(new Set(entries.map(e => e.id)).size, entries.length);
-	const html = await read("dist/index.html");
+	const html = await read("dist/atlas/index.html");
 	const journey = html.match(/<section[^>]*id="journey"[^>]*>([\s\S]*?)<\/section>/)[1];
 	const rendered = [...journey.matchAll(/<li data-field-log-entry="([^"]+)">([\s\S]*?)<\/li>/g)];
 	assert.deepEqual(rendered.map(e => e[1]), sortFieldLog(entries).slice(0, 6).map(e => e.id));
@@ -97,7 +97,7 @@ test("the editable collection renders its latest six before the biography and ex
 
 test("all notebook chapters use the reading surface and retain manuscript depth and controls", async () => {
 	assert.equal(isCobaltPhase("awards"), false);
-	const html = await read("dist/index.html");
+	const html = await read("dist/atlas/index.html");
 	for (const id of ["journey", "awards", "service"])
 		assert.match(html, new RegExp(`<section id="${id}" class="[^"]*reading-chapter"`));
 	assert.equal((html.match(/data-ms-depth=/g) ?? []).length, 132);
@@ -113,7 +113,7 @@ test("all notebook chapters use the reading surface and retain manuscript depth 
 });
 
 test("the shipped homepage assets contain no refresh comparison scaffold", async () => {
-	const html = await read("dist/index.html");
+	const html = await read("dist/atlas/index.html");
 	const assets = await readdir(new URL("../dist/_astro/", import.meta.url));
 	const texts = await Promise.all(assets.filter(f => /\.(js|css)$/.test(f)).map(f => read(`dist/_astro/${f}`)));
 	// JavaScript libraries legitimately use Object.prototype; reject scaffold identifiers.

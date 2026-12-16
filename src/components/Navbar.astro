@@ -1,5 +1,6 @@
 ---
 import { name } from "homepage:globals";
+import EditionSwitch from "./EditionSwitch.astro";
 import Icon from "./Icon.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 
@@ -28,7 +29,7 @@ const links = [
 	aria-label="Primary"
 	data-nav-variant={variant}
 >
-	<a class="site-title" href="/">{name}</a>
+	<a class="site-title" href="/atlas/">{name}</a>
 	<ul class="nav-links" id="primary-navigation-links" data-nav-links>
 		{
 			links.map((link, index) => (
@@ -41,6 +42,7 @@ const links = [
 		}
 	</ul>
 	<div class="nav-actions">
+		<EditionSwitch from="atlas" />
 		<ThemeToggle />
 		<button
 			class="mobile-nav-toggle"

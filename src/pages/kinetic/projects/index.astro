@@ -1,0 +1,122 @@
+---
+import { Image } from "astro:assets";
+import FolioIndex from "../../../components/kinetic/FolioIndex.astro";
+import { projectCatalogue } from "../../../components/kinetic/projects";
+import KineticFolio from "../../../layouts/KineticFolio.astro";
+import { getProjectGitHub, monthLabel } from "../../../lib/projects";
+
+const catalogue = await projectCatalogue();
+const entries = await Promise.all(
+	catalogue.map(async (entry) => ({
+		...entry,
+		github: await getProjectGitHub(entry.project.data.github),
+	})),
+);
+---
+
+<KineticFolio section="projects" title="Projects" description="Tools, code and research prototypes by Hengquan Guo.">
+	<FolioIndex section="projects" count={entries.length}
+		marks={entries.map(({project}) => ({ id: project.id, label: project.data.title }))} />
+	{entries.map(({project: { id, data }, number, href, github}, i) => {
+		const cover = data.image ?? data.thumbnail;
+		const date = github?.firstRelease?.date ?? data.date.toISOString().slice(0, 7);
+		return (
+			<article class="folio-project" id={id}>
+				<div class="project-label">
+					<p class="mono"><span>{number} /</span> <time datetime={date}>{monthLabel(date)} {date.slice(0, 4)}</time></p>
+					<h2>
+						<a href={href}>
+							{(data.titleLines ?? [{ text: data.title }]).map((line,index,lines) =>
+								<span>{index > 0 && " "}{line.italic ? <em>{line.text}</em> : line.text}{index === lines.length - 1 && <svg aria-hidden="true"><use href="#arrow"/></svg>}</span>
+							)}
+						</a>
+					</h2>
+					<p class="project-intro">{data.description}</p>
+					<nav class="folio-actions" aria-label={`${data.title} resources`}>
+						{data.links.slice(0, 2).map(link => <a href={link.href}>{link.label}<svg aria-hidden="true"><use href="#arrow"/></svg></a>)}
+					</nav>
+				</div>
+				{cover && <figure>
+					<a href={href} aria-label={`Open ${data.title}`}>
+						<Image src={cover} widths={[480, 800, 1200, 1920].filter(w => w <= cover.width)} sizes="(max-width: 800px) 90vw, (max-width: 1800px) 51vw, 940px" format="webp" quality={90} loading={i === 0 ? "eager" : "lazy"} alt={data.screenshots ? "Codex beside the Overleaf editor and compiled PDF" : data.thumbnailAlt ?? data.title} />
+					</a>
+					<figcaption class="mono">
+						<span>{data.thumbnailCaption ?? data.status.value}</span>
+						<span>{github?.latestStable?.tag ?? data.status.value}</span>
+					</figcaption>
+				</figure>}
+			</article>
+		);
+	})}
+</KineticFolio>
+
+<style>
+	.folio-project {
+		display: grid;
+		grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 7%;
+		padding: 56px 0;
+		border-top: 1px solid var(--rule);
+	}
+	.folio-project:last-child { padding-bottom: 0; }
+	.project-label { padding-bottom: 20px; }
+	.project-label .mono { color: var(--dim); }
+	.project-label .mono span { color: var(--red); margin-right: 9px; }
+	.project-label h2 { font-size: 80px; margin: 26px 0 20px; }
+	.project-label h2 em { color: inherit; }
+	.project-label h2 span { display: block; }
+	.project-label h2 a { display: inline-block; }
+	.project-label h2 svg {
+		margin-left: 0.25em;
+		vertical-align: 0.12em;
+		color: var(--red);
+		font-size: 0.38em;
+	}
+	.project-intro {
+		max-width: 41ch;
+		color: var(--dim);
+		font-size: 18px;
+		line-height: 1.65;
+		text-wrap: pretty;
+	}
+	.project-label nav { margin-top: 26px; }
+	.folio-project figure { margin: 0; }
+	.folio-project figure a { display: block; }
+	.folio-project img { display: block; width: 100%; height: auto; }
+	.folio-project figcaption {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		color: var(--dim);
+		margin-top: 14px;
+	}
+	.folio-project:has(figure a:is(:hover,:focus-visible)) h2 a { color: var(--red); }
+	@media (max-width: 1300px) {
+		.project-label h2 { font-size: 68px; }
+		.project-intro { font-size: 17px; }
+	}
+	@media (max-width: 1050px) {
+		.project-label h2 { font-size: 56px; margin: 15px 0; }
+		.project-intro { font-size: 15px; }
+		.project-label nav { margin-top: 15px; }
+		.folio-project { padding-block: 36px; gap: 4%; }
+	}
+	@media (min-width: 801px) and (max-width: 895px) {
+		.project-label h2 { font-size: 50px; }
+	}
+	@media (max-width: 800px) {
+		.folio-project { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+		.project-label { padding: 0; }
+		.project-label h2 span { display: inline; white-space: nowrap; }
+		.project-intro { max-width: 55ch; }
+	}
+	@media (max-width: 560px) {
+		.project-label h2 { font-size: 44px; }
+		.folio-project { padding: 30px 0; }
+		.folio-project figcaption { font-size: 10px; margin-top: 10px; }
+	}
+	@media (max-width: 410px) {
+		.project-label h2 { font-size: 38px; }
+	}
+</style>

@@ -1,0 +1,123 @@
+---
+import { getCollection, getEntry, render } from "astro:content";
+import Kinetic from "../layouts/Kinetic.astro";
+import { fields } from "./atlas/atlas-data";
+import FieldLog from "./atlas/FieldLog.astro";
+import ErnieMark from "./ErnieMark.astro";
+import still from "./kinetic/instrument.webp";
+import { byPublicationDate, paperPath } from "./kinetic/publications";
+import ManuscriptLayer from "./ManuscriptLayer.astro";
+import TencentWordmark from "./TencentWordmark.astro";
+
+const [publications, about, experience, awards, services] = await Promise.all([
+	byPublicationDate(),
+	getEntry("other", "about"),
+	getCollection("experience"),
+	getCollection("awards"),
+	getCollection("serviceTeaching"),
+]);
+const { Content: About } = await render(about!);
+const selected = publications.filter((p) => p.data.selected);
+const groups = fields.map((field) => ({
+	...field,
+	papers: selected.filter((p) => p.data.homepageCategory === field.category),
+}));
+const scholar =
+	"https://scholar.google.com/citations?user=8bGinucAAAAJ&hl=zh-CN";
+const byId = (a: { data: { id: number } }, b: { data: { id: number } }) =>
+	a.data.id - b.data.id;
+---
+<Kinetic>
+	<div class="lab">
+		<section class="intro wrap">
+			<div class="identity">
+				<div class="mono location"><span></span> Shanghai, CN <b>/</b> <time data-clock>UTC+8</time></div>
+				<h1>Hengquan<br/><em>Guo<span>.</span></em></h1>
+				<p class="role">PhD student at <a href="https://www.shanghaitech.edu.cn/">ShanghaiTech University</a></p>
+				<p class="focus">Reinforcement learning and bandits, from theoretical foundations to agentic and multimodal systems.</p>
+				<div class="contact">
+					<a href={scholar}>Google Scholar<svg><use href="#arrow"/></svg></a>
+					<a href="mailto:guohq@shanghaitech.edu.cn">Email<svg><use href="#arrow"/></svg></a>
+				</div>
+			</div>
+		</section>
+		<div class="stage">
+			<div class="art" data-model>
+				<div class="dial" aria-hidden="true"></div>
+				<div class="callouts" hidden>
+					{groups.map((field,i) => <a href="#research" class="mono" data-callout={i}>
+						<span>{field.number}</span>{field.filterLabel}
+					</a>)}
+				</div>
+				<a class="peek" hidden>
+					<span class="mono"></span><strong></strong><svg><use href="#arrow"/></svg>
+				</a>
+				<img class="fallback" src={still.src} width={still.width} height={still.height} alt="" fetchpriority="high"/>
+			</div>
+			<div class="caption">
+				<span class="figure mono"><span>Fig. 01</span> <b>/</b> <span data-figure>Research gyroscope</span></span>
+				<div class="tools" hidden>
+					<button data-lens title="Magnify details" aria-pressed="false" aria-label="Magnify details"><svg><use href="#lens"/></svg></button>
+					<button data-section title="Show wireframe" aria-pressed="false" aria-label="Show wireframe"><svg><use href="#section"/></svg></button>
+					<button data-explode title="Explode assembly" aria-pressed="false" aria-label="Explode assembly"><svg><use href="#layers"/></svg></button>
+					<button data-motion title="Pause motion" aria-pressed="false" aria-label="Pause motion"><svg><use href="#pause"/></svg></button>
+					<button data-reset title="Reset view" aria-label="Reset view"><svg><use href="#reset"/></svg></button>
+				</div>
+			</div>
+			<nav class="directions wrap" aria-label="Research areas">
+				{groups.map((field,i) => <a href="#research" data-to-field={i}>
+					<span class="mono">{field.number}</span>
+					<span>{field.short}</span>
+					<svg aria-hidden="true"><use href="#arrow"/></svg>
+				</a>)}
+			</nav>
+		</div>
+		<section id="research" class="wrap research">
+			<div class="catalog">
+				<p class="mono section-id">01 / Research</p>
+				<h2>Selected <em>work.</em></h2>
+				{groups.map((field,i) => <details name="field" open={i===0} data-field={i} data-direction={field.id}>
+					<summary><span class="mono">{field.number}</span><span>{field.short}</span><sup>{field.papers.length}</sup><span class="chevron"></span></summary>
+					{field.papers.map(({id,data,print},j) => <a class="paper" href={paperPath(id)} data-node={j} data-print={print}>
+						<span class="mono">{data.year}</span><div><strong>{data.title}</strong><small>{data.venueShort ?? data.venue}</small></div><svg><use href="#arrow"/></svg>
+					</a>)}
+				</details>)}
+				<a class="archive" href="/kinetic/publications/">All {publications.length} publications <svg><use href="#arrow"/></svg></a>
+			</div>
+		</section>
+	</div>
+	<div class="notebook">
+		<div class="manuscript-bounds"><ManuscriptLayer/></div>
+		<div class="wrap">
+			<section id="about">
+				<div class="chapter"><p class="mono section-id">02 / Profile</p><h2>About<em>.</em></h2><div class="plate-dock"><canvas class="plate" aria-hidden="true"></canvas></div></div>
+				<div class="bio"><About/><FieldLog basePath="/kinetic"/></div>
+			</section>
+			<section id="experience">
+				<div class="chapter"><p class="mono section-id">03 / Practice</p><h2>Experience<em>.</em></h2><canvas class="plate" aria-hidden="true"></canvas></div>
+				<div>
+					{experience.sort(byId).map(({data}) => <article>
+						<p class="mono">{data.title} · {data.period}</p>
+						<h3>
+							{data.logo === "ernie" && <ErnieMark/>}
+							{data.logo === "analemma" && <span class="analemma"/>}
+							{data.logo === "tencent" ? <><TencentWordmark/><span class="sr">Tencent</span></> : data.organization}
+						</h3>
+						{data.logo === "tencent" && <p>{data.organization}</p>}
+						<p>{data.description}</p>
+					</article>)}
+				</div>
+			</section>
+			<section id="awards">
+				<div class="chapter"><p class="mono section-id">04 / Recognition</p><h2>Awards<em>.</em></h2><canvas class="plate" aria-hidden="true"></canvas></div>
+				<div>{awards.sort((a,b) => (b.data.year ?? 0) - (a.data.year ?? 0) || byId(a,b)).map(({data}) =>
+					<div class="record"><span class="mono">{data.year ?? data.meta}</span><div>{data.title}{data.year && data.meta && <small>{data.meta}</small>}</div></div>)}</div>
+			</section>
+			<section id="service">
+				<div class="chapter"><p class="mono section-id">05 / Community</p><h2>Service <em>&amp;</em><br/> teaching.</h2><canvas class="plate" aria-hidden="true"></canvas></div>
+				<div>{services.sort(byId).map(({data}) =>
+					<div class="record"><span class="mono">{data.kind}</span><div>{data.title}<small>{data.meta}</small></div></div>)}</div>
+			</section>
+		</div>
+	</div>
+</Kinetic>

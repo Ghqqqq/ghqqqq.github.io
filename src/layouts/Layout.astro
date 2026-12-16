@@ -71,7 +71,8 @@ const socialImage = new URL(image?.src ?? "/img/og.png", Astro.site).href;
 		<script is:inline define:vars={{ lightThemeColor, darkThemeColor, isHomeLayout }}>
 			(() => {
 				const storageKey = "homepage-theme";
-				const storedTheme = localStorage.getItem(storageKey);
+				let storedTheme;
+				try { storedTheme = localStorage.getItem(storageKey); } catch {}
 				const theme = storedTheme === "light" ? "light" : "dark";
 				document.documentElement.dataset.theme = theme;
 				document.documentElement.style.colorScheme = theme;

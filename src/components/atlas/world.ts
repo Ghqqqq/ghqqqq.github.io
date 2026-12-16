@@ -1,3 +1,4 @@
+import { createRenderer } from "../renderer";
 import {
 	type FieldId,
 	fieldForPaper,
@@ -18,6 +19,7 @@ import {
 	type SurfaceReveal,
 	sampleSurfaceReveal,
 } from "./surface-reveal";
+import { coastline, createSurveyBase } from "./survey-base";
 import { terrainElevation } from "./terrain";
 import { bakeTerrainLighting } from "./terrain-lighting";
 
@@ -70,17 +72,12 @@ export async function createAtlasWorld(
 		document.documentElement.hasAttribute("data-atlas-intro") &&
 		!reduced.matches;
 	const THREE = await import("three");
-	let renderer: InstanceType<typeof THREE.WebGLRenderer>;
-	try {
-		renderer = new THREE.WebGLRenderer({
-			antialias: true,
-			alpha: false,
-			powerPreference: "low-power",
-		});
-	} catch {
+	const device = createRenderer(THREE.WebGLRenderer, false);
+	if (!device) {
 		root.dataset.sceneReady = "fallback";
 		return null;
 	}
+	const renderer = device;
 	renderer.setPixelRatio(
 		Math.min(devicePixelRatio, innerWidth < 700 ? 1.35 : 1.65),
 	);
@@ -97,7 +94,7 @@ export async function createAtlasWorld(
 		0.1,
 		140,
 	);
-	const segments = innerWidth < 700 ? 180 : 280;
+	const segments = innerWidth < 700 ? 206 : 344;
 	const depthSegments = Math.round((segments * 28) / 34);
 	const terrainGeometry = new THREE.PlaneGeometry(
 		34,
@@ -153,9 +150,10 @@ export async function createAtlasWorld(
 		transparent: true,
 		depthWrite: true,
 		uniforms: {
-			base: { value: new THREE.Color(0x345bed) },
-			valley: { value: new THREE.Color(0x112987) },
-			summit: { value: new THREE.Color(0xc0e2f0) },
+			datum: { value: coastline },
+			base: { value: new THREE.Color(0x307cd4) },
+			valley: { value: new THREE.Color(0x051452) },
+			summit: { value: new THREE.Color(0xf3ffff) },
 			fogColor: { value: background },
 			strength: { value: 1 },
 			clock: { value: 0 },
@@ -189,7 +187,7 @@ export async function createAtlasWorld(
 			varying vec3 regionWeights; uniform vec3 fieldQuiet;
 			varying vec2 bakedLight;
 			varying float ridgeWeight;
-			uniform vec3 base; uniform vec3 valley; uniform vec3 summit;
+			uniform vec3 base; uniform vec3 valley; uniform vec3 summit; uniform float datum;
 			uniform vec3 fogColor; uniform float strength; uniform float clock;
 			uniform vec2 focus; uniform float focusStrength;
 			uniform float contourMode; uniform vec2 surfacePointer;
@@ -203,49 +201,35 @@ export async function createAtlasWorld(
 				return (1.0 - smoothstep(0.2, 1.0, distance / width)) * min(1.0, 0.13 / width);
 			}
 			void main() {
+				if (terrainPosition.y < datum) discard;
 				float quiet = smoothstep(0.08, 0.92, dot(regionWeights, fieldQuiet));
 				float lineClarity = mix(1.0, 0.36, quiet);
-				vec3 n = normalize(terrainNormal);
+				vec3 face = normalize(cross(dFdx(terrainPosition), dFdy(terrainPosition)));
+				vec3 n = normalize(mix(terrainNormal, face, .38));
 				vec3 viewDirection = normalize(cameraPosition - terrainPosition);
 				vec3 lightDirection = normalize(vec3(-0.65 + sin(clock * 0.12) * 0.18 + surfacePointer.x, 0.9, 0.6 + surfacePointer.y));
 				float diffuse = max(0.0, dot(n, lightDirection));
 				float halfLight = max(0.0, dot(n, normalize(lightDirection + viewDirection)));
-				float satin = pow(halfLight, 26.0) * 0.085 + pow(halfLight, 100.0) * 0.34;
-				float altitude = smoothstep(0.1, 5.2, terrainPosition.y);
-				vec3 mineral = mix(valley, base, smoothstep(0.0, 1.8, terrainPosition.y));
-				mineral = mix(mineral, summit, altitude * altitude * altitude * 0.38);
-				vec3 color = mineral * (0.3 * bakedLight.x + diffuse * 0.92 * bakedLight.y);
-				color *= mix(0.8, 1.0, bakedLight.x);
-				color += summit * satin * (0.4 + 0.6 * bakedLight.y);
-				float rim = pow(1.0 - max(0.0, dot(n, viewDirection)), 3.0);
-				color += summit * rim * 0.043 * smoothstep(0.2, 2.0, terrainPosition.y);
-				float edgeLight = pow(max(0.0, dot(n, normalize(vec3(0.8,0.45,-0.6)))),2.0) * rim;
-				color += summit * edgeLight * 0.09;
-				float nearDetail = 1.0 - smoothstep(25.0, 52.0, distanceToCamera);
-				float lines = max(contour(terrainPosition.y, 0.14) * mix(0.025, 0.065, nearDetail), contour(terrainPosition.y, 0.7) * mix(0.12, 0.22, nearDetail));
-				color = mix(color, summit, lines * lineClarity * smoothstep(0.15, 0.5, terrainPosition.y));
-				float localFocus = exp(-dot(terrainPosition.xz - focus, terrainPosition.xz - focus) / 16.0);
-				color += summit * localFocus * focusStrength * 0.085;
-				float grazing = pow(max(0.0, dot(n, normalize(vec3(0.45, 0.65, -0.55)))), 3.0);
-				vec3 porcelain = mix(vec3(0.10, 0.20, 0.62), vec3(0.67, 0.83, 0.97), smoothstep(0.6, 5.8, terrainPosition.y) * 0.82);
-				vec3 studio = porcelain * (0.42 + 0.62 * diffuse) * mix(0.55, 1.0, bakedLight.x);
-				studio += summit * (grazing * 0.18 + pow(halfLight, 70.0) * 0.30) * bakedLight.y;
-				float engraving = max(contour(terrainPosition.y, 0.14) * 0.095, contour(terrainPosition.y, 0.7) * 0.38);
-				studio = mix(studio, summit, engraving * lineClarity);
-				color = mix(color, studio, 0.85);
-				vec3 tangent = normalize(vec3(n.z, 0.0, -n.x) + vec3(0.0001, 0.0, 0.0));
-				vec3 bitangent = normalize(cross(n, tangent));
-				vec3 halfDirection = normalize(lightDirection + viewDirection);
-				float ht = dot(halfDirection, tangent);
-				float hb = dot(halfDirection, bitangent);
-				float hn = max(0.02, dot(halfDirection, n));
-				float brushed = exp(-(ht * ht / 0.23 + hb * hb / 0.012) / (hn * hn));
-				vec3 silver = mix(vec3(0.56, 0.86, 1.0), vec3(0.94, 0.97, 1.0), 0.5 + 0.5 * dot(viewDirection, tangent));
-				float facet = 0.22 + 0.78 * ridgeWeight;
-				vec3 finished = color * vec3(0.87, 0.91, 0.97);
-				finished += silver * brushed * facet * 0.55 * bakedLight.y * smoothstep(0.1, 0.7, terrainPosition.y);
-				color = finished;
-				vec3 technical = vec3(0.075, 0.14, 0.42) * (0.7 + 0.3 * diffuse);
+				float localFocus = exp(-dot(terrainPosition.xz - focus, terrainPosition.xz - focus) / 14.);
+				float hRock = terrainPosition.y;
+				float slope = max(0., n.y);
+				float snow = smoothstep(2.1, 3.95, hRock + slope * 1.05 + .48 * ridgeWeight);
+				snow *= .26 + .74 * smoothstep(.1,.82,slope);
+				float shadow = (.28+.72*bakedLight.y) * (.32+.68*bakedLight.x);
+				float rim = pow(1.-max(0.,dot(viewDirection,n)),3.);
+				vec3 basalt = mix(valley,base,smoothstep(.33,2.45,hRock));
+				vec3 ice = mix(vec3(.086,.35,.8),summit, smoothstep(.0,.94,snow));
+				vec3 color = mix(basalt,ice,snow);
+				color *= (.14 + 1.32 * diffuse) * shadow;
+				color += vec3(.005,.016,.11) * (.5 + .5*bakedLight.x);
+				color += vec3(.02,.12,.27) * (.12 + .74*ridgeWeight) * (.36+.64*diffuse);
+				color += summit * (pow(halfLight,48.)*.42 + .27*rim) * shadow;
+				color += vec3(.12,.45,.65) * ridgeWeight * pow(1.-slope,2.) * .35;
+				float lines = max(contour(hRock, .16)*.135, contour(hRock, .8)*.46);
+				color = mix(color, vec3(.47,.86,.99), lines * lineClarity * (1.-.72*snow));
+				color += vec3(.19,.46,.69)*localFocus*focusStrength;
+				color = mix(color, vec3(.06,.29,.74), contour(hRock - datum, .13)*.28 * (1.-smoothstep(.32,.85,hRock)));
+				vec3 technical = mix(valley, vec3(.045,.19,.61),smoothstep(.2,4.2,hRock)) * (.58 + .58 * diffuse) * (.7+.3*shadow);
 				float ink = max(contour(terrainPosition.y, 0.14) * 0.44, contour(terrainPosition.y, 0.7) * 0.82);
 				technical = mix(technical, vec3(0.66, 0.84, 0.99), ink * lineClarity);
 				float h = smoothstep(0.0, 6.0, terrainPosition.y);
@@ -260,24 +244,23 @@ export async function createAtlasWorld(
 				float scanFront = scanEdge * exp(-pow((scanDistance - scanRadius) / 0.32, 2.0));
 				color = mix(color, vec3(0.97, 1.0, 0.62), scanFront * 0.6);
 				color = mix(color, mix(fogColor, color * 0.86, 0.72), quiet);
-				float fog = exp(-max(0.0, distanceToCamera - 22.0) * 0.02);
+				float fog = exp(-max(0.0, distanceToCamera - 35.0) * 0.006);
 				color = mix(fogColor, color, fog);
-				float alpha = smoothstep(0.0, 0.5, terrainPosition.y) * strength;
-				gl_FragColor = vec4(color, alpha);
+				gl_FragColor = vec4(color, strength);
 				#include <colorspace_fragment>
 			}`,
 	});
 	const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
 	scene.add(terrain);
 
-	const grid = new THREE.GridHelper(52, 26, 0x7896ff, 0x7896ff);
-	grid.position.y = -0.1;
-	const gridMaterial = grid.material as InstanceType<
-		typeof THREE.LineBasicMaterial
-	>;
-	gridMaterial.transparent = true;
-	gridMaterial.opacity = 0.085;
-	scene.add(grid);
+	const surveyBase = createSurveyBase(
+		THREE,
+		heights,
+		segments + 1,
+		depthSegments + 1,
+		terrainMaterial.uniforms.contourMode,
+	);
+	scene.add(surveyBase.group);
 	const scanRingMaterial = new THREE.MeshBasicMaterial({
 		color: 0xf5ff65,
 		transparent: true,
@@ -332,7 +315,7 @@ export async function createAtlasWorld(
 		paperPositions,
 		elevation,
 		fieldQuiet,
-		root.querySelector<HTMLElement>("[data-atlas-annotations]")!,
+		root,
 	);
 	if (trail) scene.add(trail.group);
 	// Unselected papers are revealed only while reading; unclassified work stays near the origin.
@@ -514,27 +497,34 @@ export async function createAtlasWorld(
 		const box = sceneFrames[state.phase]?.getBoundingClientRect();
 		return box && box.width > 0 && box.height > 0 ? box : undefined;
 	}
-	let sceneCenterY = innerHeight * 0.5;
+	// Tie the projections to the document's plate, including while scrolling.
+	function framing(box: DOMRect) {
+		const small = innerWidth <= 860;
+		if (planView()) {
+			const head = small ? 70 : 174;
+			const foot = small ? 0 : 142;
+			const height = Math.max(172, box.height - head - foot);
+			return { center: box.top + head + height / 2, height };
+		}
+		const center = box.height * (small ? 0.33 : 0.51);
+		return {
+			center: box.top + center,
+			height: (box.height - center - (small ? 54 : 58)) * 2,
+		};
+	}
 	function composeCamera(pose: Pose, readingId = state.reading) {
 		if (state.phase !== "overview" && state.phase !== "research") return;
 		const box = sceneBox();
 		if (!box || !sceneVisible()) return;
-		const mobile = innerWidth <= 860;
 		const reader = document.querySelector<HTMLElement>("[data-atlas-reader]");
 		const readingWidth =
 			innerWidth - (reader?.offsetWidth ?? Math.min(760, innerWidth * 0.57));
 		const width = readingId ? readingWidth * 0.92 : box.width;
-		const height = readingId
-			? innerHeight * 0.75
-			: Math.min(
-					box.height,
-					innerHeight * (planView() && !mobile ? 0.64 : 0.79),
-				);
+		const plate = framing(box);
+		const height = readingId ? innerHeight * 0.75 : plate.height;
 		const centerX = readingId ? readingWidth / 2 : box.left + box.width / 2;
-		sceneCenterY =
-			mobile && !readingId ? box.top + box.height / 2 : innerHeight * 0.49;
 		pose.offsetX = 0.5 - centerX / innerWidth;
-		pose.offsetY = 0.5 - sceneCenterY / innerHeight;
+		pose.offsetY = readingId ? 0 : 0.5 - plate.center / innerHeight;
 		const direction = pose.eye.clone().sub(pose.look).normalize();
 		const right = new THREE.Vector3()
 			.crossVectors(new THREE.Vector3(0, 1, 0), direction)
@@ -542,7 +532,9 @@ export async function createAtlasWorld(
 		const up = new THREE.Vector3().crossVectors(direction, right).normalize();
 		const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 		const tanX = ((tan * Math.max(200, width)) / innerHeight) * 0.9;
-		const tanY = ((tan * Math.max(180, height)) / innerHeight) * 0.84;
+		const tanY =
+			((tan * Math.max(172, height)) / innerHeight) *
+			(planView() ? 1.02 : 0.97);
 		const activePaper = papers.find((p) => p.id === readingId);
 		const paperPoint = readingId ? paperPositions.get(readingId) : null;
 		const focused = fields.find(
@@ -586,7 +578,20 @@ export async function createAtlasWorld(
 					focused.z,
 				),
 			);
-		if ((!focused || planView()) && !paperPoint) includePoint(origin.clone());
+		if (!paperPoint) {
+			includePoint(origin.clone());
+			for (let i = 0; i < 32; i++) {
+				const angle = (i * Math.PI) / 16;
+				const radius = planView() ? 13.35 : 13.95;
+				includePoint(
+					new THREE.Vector3(
+						Math.cos(angle) * radius,
+						-1.15,
+						Math.sin(angle) * radius - 1,
+					),
+				);
+			}
+		}
 		pose.eye.copy(pose.look).addScaledVector(direction, Math.max(15, distance));
 	}
 	function cameraPose(readingId = state.reading): Pose {
@@ -598,8 +603,8 @@ export async function createAtlasWorld(
 		const field = fields.find((f) => f.id === state.field);
 		const mobile = innerWidth <= 860;
 		if (state.phase === "overview") {
-			targetEye.set(14, 13, 24);
-			targetLook.set(0, 1.2, 0.4);
+			targetEye.set(9, 12.2, 25);
+			targetLook.set(0, 1.15, -0.9);
 			targetOffsetX = -0.21;
 			targetOffsetY = 0.02;
 		} else if (planView()) {
@@ -708,13 +713,19 @@ export async function createAtlasWorld(
 			const paper = papers.find((p) => p.id === id)!;
 			const connected = related && (id === related.from || id === related.to);
 			mesh.material =
-				state.reading === id || state.previewPaper === id || connected
+				state.phase === "overview" ||
+				state.reading === id ||
+				state.previewPaper === id ||
+				connected
 					? markerMaterial
 					: inactiveMaterial;
 			mesh.visible =
 				!!connected ||
 				state.reading === id ||
-				(!!paper.selected && state.phase === "research" && !state.index);
+				(!!paper.selected &&
+					((state.phase === "research" && !state.index) ||
+						(state.phase === "overview" &&
+							paper.year <= (trail?.through() ?? Infinity))));
 		}
 		const readingPaper = papers.find((p) => p.id === state.reading);
 		if (readingPaper) {
@@ -746,11 +757,8 @@ export async function createAtlasWorld(
 			!state.reading &&
 			!state.index &&
 			(innerWidth > 860 || plan);
-		trail?.project(
-			camera,
-			!state.reading && !state.index && !plan && sceneVisible(),
-			box,
-		);
+
+		trail?.project(camera, state.phase === "overview" && !state.reading, box);
 		const summits = fieldLabels.map((label, slot) => {
 			const field = fields.find((f) => f.id === label.dataset.fieldPin)!;
 			const point = new THREE.Vector3(
@@ -766,15 +774,16 @@ export async function createAtlasWorld(
 				point.z > 1 ||
 				(plan
 					? !box || box.bottom < 100 || box.top > innerHeight - 80
-					: x < innerWidth * 0.46 ||
+					: !box ||
+						x < box.left ||
 						x > innerWidth - 40 ||
-						y < 150 ||
+						y < 168 ||
 						y > innerHeight - 80);
 			if (label.hidden) fieldLeaders.get(field.id)!.hide();
 			return { label, field, slot, x, y };
 		});
 		const shownSummits = summits.filter((summit) => !summit.label.hidden);
-		const tags = layoutFieldTags(shownSummits, innerWidth, fields.length);
+		const tags = layoutFieldTags(shownSummits, innerWidth, fields.length, box);
 		shownSummits.forEach(({ label, field, x, y }, index) => {
 			const slot = fields.findIndex((item) => item.id === field.id);
 			if (plan && box) {
@@ -902,11 +911,11 @@ export async function createAtlasWorld(
 				readingLabel.hidden = false;
 				const width = Math.min(250, available - 64);
 				const left = Math.max(28, Math.min(available - width - 28, x + 44));
+				readingLabel.style.width = `${width}px`;
 				const top = Math.max(
 					90,
 					Math.min(innerHeight - readingLabel.offsetHeight - 30, y + 56),
 				);
-				readingLabel.style.width = `${width}px`;
 				readingLabel.style.left = `${left}px`;
 				readingLabel.style.top = `${top}px`;
 				readingLeader.show(`M${x} ${y}L${left + 36} ${top - 8}H${left}`, {
@@ -965,15 +974,11 @@ export async function createAtlasWorld(
 			if (sample.done) surfaceReveal = null;
 		}
 		if (ambientMotion) time += dt;
-		if (
-			innerWidth <= 860 &&
-			!state.reading &&
-			(state.phase === "overview" || state.phase === "research")
-		) {
+		if (canExploreScene(state)) {
 			const box = sceneBox();
 			if (box) {
-				sceneCenterY = box.top + box.height / 2;
-				targetOffsetY = 0.5 - sceneCenterY / innerHeight;
+				targetOffsetY = 0.5 - framing(box).center / innerHeight;
+				if (!surveyMove) offsetY = targetOffsetY;
 			}
 		}
 		const blend =
@@ -1108,20 +1113,27 @@ export async function createAtlasWorld(
 			state.hovered || state.field ? 1 : 0,
 			blend,
 		);
-		gridMaterial.opacity = blue ? 0.085 : 0;
+		surveyBase.group.visible = blue;
 		markerMaterial.visible = blue;
-		trail?.update(time, blue && !state.index);
+		const trailMoving = trail?.update(
+			time,
+			blue && !state.index,
+			state.phase === "overview",
+			paused || reduced.matches ? 1 : inputBlend,
+		);
 		let markersSettling = false;
 		for (const [id, marker] of paperMarkers) {
 			const edge =
 				flight?.edge ?? lineages.find((e) => e.to === state.lineageFocus);
 			const size =
-				state.reading === id
-					? 2.2
-					: state.previewPaper === id ||
-							(edge && (edge.from === id || edge.to === id))
-						? 1.9
-						: 1;
+				state.phase === "overview"
+					? 1.85
+					: state.reading === id
+						? 2.2
+						: state.previewPaper === id ||
+								(edge && (edge.from === id || edge.to === id))
+							? 1.9
+							: 1;
 			marker.scale.setScalar(
 				THREE.MathUtils.lerp(marker.scale.x, size, inputBlend),
 			);
@@ -1204,6 +1216,7 @@ export async function createAtlasWorld(
 		}
 		if (root.dataset.sceneReady !== "true") root.dataset.sceneReady = "true";
 		const settling =
+			trailMoving ||
 			fieldQuiet.distanceToSquared(targetFieldQuiet) > 0.000004 ||
 			markersSettling ||
 			Math.abs(drag - targetDrag) > 0.0001 ||
@@ -1276,6 +1289,12 @@ export async function createAtlasWorld(
 		goals();
 	}
 	listen(window, "resize", resize);
+	if (trail?.control) {
+		listen(trail.control, "input", () => {
+			trail.change();
+			appearance();
+		});
+	}
 	void document.fonts.ready.then(() => {
 		if (!disposed) resize();
 	});
@@ -1284,7 +1303,7 @@ export async function createAtlasWorld(
 		"scroll",
 		() => {
 			if (!sceneVisible()) return;
-			if (innerWidth <= 860 && canExploreScene(state)) invalidate();
+			if (canExploreScene(state)) invalidate();
 			// Fixed labels follow the scene frame even when GPU motion is paused.
 			else if (hasRendered) projectLabels();
 		},
@@ -1300,32 +1319,34 @@ export async function createAtlasWorld(
 	});
 	listen(root, "pointermove", ((event: PointerEvent) => {
 		if (
-			event.pointerType === "touch" ||
+			(event.pointerType === "touch" && !dragging) ||
 			!canExploreScene(state) ||
 			planView() ||
 			(paused && !dragging)
 		)
 			return;
-		if (!reduced.matches) {
+		if (!reduced.matches && event.pointerType !== "touch") {
 			pointer.x = event.clientX / innerWidth - 0.5;
 			pointer.y = event.clientY / innerHeight - 0.5;
 		}
-		if (dragging)
+		if (dragging && capturedPointer === event.pointerId)
 			targetDrag = Math.max(
-				-0.35,
-				Math.min(0.35, dragStart + (event.clientX - downX) * 0.002),
+				-0.59,
+				Math.min(
+					0.43,
+					dragStart -
+						(event.clientX - downX) / Math.max(300, innerWidth * 0.41),
+				),
 			);
 		invalidate();
 	}) as EventListener);
 	listen(root, "pointerdown", ((event: PointerEvent) => {
 		if (
-			state.phase !== "research" ||
-			planView() ||
-			state.index ||
-			innerWidth <= 860 ||
+			state.phase !== "overview" ||
+			!canExploreScene(state) ||
 			event.button !== 0 ||
-			event.pointerType === "touch" ||
-			!(event.target as Element).closest(".research-map-space")
+			!event.isPrimary ||
+			!(event.target as Element).closest(".opening-map-space")
 		)
 			return;
 		dragging = true;
@@ -1567,9 +1588,10 @@ export async function createAtlasWorld(
 					for (const material of materials) material.dispose();
 				}
 			});
+			surveyBase.dispose();
 			renderer.dispose();
 			leaderLayer.dispose();
-			trail?.dispose();
+
 			renderer.domElement.remove();
 		},
 	};

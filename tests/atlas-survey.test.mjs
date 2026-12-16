@@ -7,7 +7,7 @@ import { layoutFieldTags } from "../src/components/atlas/field-tags.ts";
 import { beginScanPulse, sampleScanPulse } from "../src/components/atlas/scan-pulse.ts";
 import { scrambleText } from "../src/components/atlas/text-decode.ts";
 
-const homepage = () => readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+const homepage = () => readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
 
 test("a scan pulse waits for its delay, expands monotonically and ends at its radius", () => {
 	const pulse = beginScanPulse(1000, { radius: 27, duration: 1900, conceals: true, delay: 650 });

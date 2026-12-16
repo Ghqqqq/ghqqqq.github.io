@@ -1,109 +1,116 @@
 ---
 import "../../styles/article.css";
-
-import type { CollectionEntry } from "astro:content";
 import { getCollection, render } from "astro:content";
-import type { GetStaticPaths } from "astro";
-import Card from "../../components/Card.astro";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import { fields } from "../../components/atlas/atlas-data";
+import RangeSection from "../../components/atlas/RangeSection.astro";
+import Authors from "../../components/kinetic/Authors.astro";
 import Layout from "../../layouts/Layout.astro";
-
-interface Props {
-	publication: CollectionEntry<"publications">;
-}
-
-const { publication } = Astro.props;
-const statusLabel =
-	publication.data.status === "journal"
-		? "Journal"
-		: publication.data.status === "submitted"
-			? "Submitted"
-			: publication.data.status === "preprint"
-				? "ArXiv"
-				: publication.data.status === "conference"
-					? "Published"
-					: undefined;
 
 export const getStaticPaths = (async () => {
 	const publications = await getCollection("publications");
-
 	return publications.map((publication) => ({
 		params: { publication: publication.id },
-		props: { publication },
+		props: {
+			publication,
+			derived: publications.filter(
+				(p) => p.data.lineage?.sourceId === publication.id,
+			),
+		},
 	}));
 }) satisfies GetStaticPaths;
-
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { publication, derived } = Astro.props;
+const { data, body } = publication;
+const { lineage } = data;
+const field = fields.find((f) => f.category === data.homepageCategory);
 const { Content } = await render(publication);
+const status =
+	data.status &&
+	{
+		journal: "Journal",
+		conference: "Published",
+		preprint: "Preprint",
+		submitted: "Submitted",
+	}[data.status];
+const scholar = `https://scholar.google.com/scholar?q=${encodeURIComponent(`"${data.title}"`)}`;
 ---
-
-<Layout
-	title={publication.data.title}
-	description={publication.data.description}
-	image={publication.data.image}
-	article={{
-		createdAt: publication.data.createdAt,
-	}}
->
-	<div class="left" slot="left">
-		<Card class="toc-card">
-			<h2 class="no-mt">Publication Info</h2>
-			<ul class="overview-list">
-				<li><span>{publication.data.authors}</span></li>
-				<li><span>{publication.data.venue}</span></li>
-				<li><span>{publication.data.year}</span></li>
-				{statusLabel && <li><span>{statusLabel}</span></li>}
-			</ul>
-		</Card>
-	</div>
-	<article slot="right" data-pagefind-body>
-		<Card>
-			<div class="article-header" id="_top" data-pagefind-ignore>
-				<div class="header">
-					<div>
-						<h1 class="no-mt article-h1">{publication.data.title}</h1>
-					</div>
-					<div class="article-info">
-						<span>{publication.data.authors}</span>
-						<span>/</span>
-						<span>{publication.data.venue}</span>
-						<span>/</span>
-						<span>{publication.data.year}</span>
-						{statusLabel && (
-							<>
-								<span>/</span>
-								<span>{statusLabel}</span>
-							</>
-						)}
-					</div>
-				</div>
-			</div>
-			<Content />
-			<hr class="end-of-article" />
-			<a href="/publications" class="block-link" data-pagefind-ignore
-				>← Back to publications</a
-			>
-		</Card>
+<Layout title={data.title} description={data.description} image={data.image} article={{createdAt: data.createdAt}} layout="home">
+	<article class="survey-paper" data-pagefind-body>
+		<a href={`/publications/#publications-${data.year}`} data-pagefind-ignore class="back">&larr; Publications</a>
+		<header>
+			<p class="record">{data.year}{status && <span> / {status}</span>}</p>
+			<h1>{data.title}</h1>
+			<Authors names={data.authors} />
+			<p class="venue">{data.venue}</p>
+		</header>
+		<aside>
+			<a class="location" href={`/atlas/#paper-${publication.id}`}>
+				<RangeSection focus={field?.id} />
+				<span class="record">{field ? `Field ${field.number} / ${field.short}` : "Research atlas"} &nearr;</span>
+			</a>
+			<a class="resource" href={data.link ?? scholar}>{data.link ? "Read paper" : "Search Google Scholar"} &nearr;</a>
+		</aside>
+		<div class="note">
+			{body?.trim() ? <Content /> : <p>{data.description}</p>}
+			{lineage && <section>
+				<span class="record">{lineage.label}</span>
+				<p>{lineage.text}</p>
+				<a href={`/publications/${lineage.sourceId}/`}>{lineage.sourceTitle} &nearr;</a>
+			</section>}
+			{derived.map(p => <section><span class="record">Subsequent work</span>
+				<a href={`/publications/${p.id}/`}>{p.data.title} &nearr;</a>
+			</section>)}
+		</div>
 	</article>
 </Layout>
 <style>
-	.left {
-		height: 100%;
+	.survey-paper {
+		--ink: var(--home-surface-text);
+		--dim: var(--home-surface-muted);
 		position: relative;
+		display: grid;
+		grid-template-columns: minmax(190px,.36fr) minmax(0,1fr);
+		column-gap: 5rem;
+		row-gap: 2.5rem;
+		max-width: 1232px;
+		padding: 7.5rem 2rem 6rem;
+		margin: auto;
+		overflow-wrap: anywhere;
 	}
-
-	.toc-card {
-		position: sticky;
-		top: 2rem;
+	.survey-paper a {color: inherit;text-underline-offset: 4px;}
+	.survey-paper a:hover, .survey-paper a:focus-visible, .survey-paper .resource {color: var(--primary-light);}
+	.back {grid-column: 1/-1; width: fit-content; font-size: .9rem;text-decoration:none;}
+	.record {
+		display:block;
+		margin: 0;
+		font: .72rem / 1.6 var(--font-mono);
+		color: var(--primary-light);
+		text-transform: uppercase;
 	}
-
-	article {
-		display: flex;
-		flex-direction: column;
-		gap: 2rem;
+	.record span {color:var(--dim);}
+	header, .note { grid-column: 2; }
+	h1 {font: 400 3.3rem / 1.08 var(--font-display); margin: 1rem 0 1.75rem; text-wrap: pretty;}
+	.venue {margin: .7rem 0 0;font-weight: 500;}
+	aside {grid-column: 1;grid-row: 2 / 4;align-self:start;position:sticky;top:6rem;}
+	.location {display:block; text-decoration: none; margin-bottom: 2rem;}
+	.location .record {margin-top: 1rem; color:inherit;}
+	.note,.note section { border-top: 1px solid var(--hairline);padding-top: 2rem; }
+	.note {font: 400 1.34rem / 1.55 var(--font-display);}
+	.note :global(p:first-child) {margin-top: 0;}
+	.note section {margin-top: 2rem;font: 1rem / 1.65 var(--font-sans);}
+	.note section .record {margin: 0 0 .4rem;}
+	@media(max-width: 1060px) {
+		.survey-paper {column-gap: 2.6rem;}
+		h1 {font-size: 2.58rem;}
 	}
-
-	@media screen and (max-width: 640px) {
-		article {
-			gap: 1rem;
-		}
+	@media(max-width: 760px) {
+		.survey-paper {display:flex; flex-direction:column; gap: 1.55rem; padding: 5.8rem 1.3rem 3rem;}
+		h1 {font-size:2.13rem; margin-bottom: 1.3rem;}
+		aside {width:100%;position: static;display:flex; align-items:end; justify-content:space-between;gap:1rem;}
+		.location {width:56%;margin:0;}
+		.location .record {font-size:.6rem;margin-top:.6rem;}
+		.resource {font-size:.9rem;text-align:right;}
+		.note {font-size:1.18rem;}
 	}
 </style>

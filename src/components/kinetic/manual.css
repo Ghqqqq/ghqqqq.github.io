@@ -1,0 +1,272 @@
+/* Keep the original manual's diagrams, code controls and release tables
+   inside the reading surface, without the legacy full-page palette. */
+.kinetic-manual {
+	--font-sans: Geist, Arial, sans-serif;
+	--fm-paper: var(--paper);
+	--fm-ink: var(--ink);
+	--fm-muted: var(--dim);
+	--fm-rule: var(--rule);
+	--fm-accent: var(--red);
+	--fm-signal: var(--red);
+	--fm-faint: color-mix(in srgb, var(--ink) 4%, var(--paper));
+	font: 16px / 1.65 var(--font-sans);
+}
+.kinetic-manual :is(figure, dl, dd) {
+	margin: 0;
+}
+.kinetic-manual :is(td, th, dd) {
+	overflow-wrap: anywhere;
+}
+.kinetic-manual img {
+	display: block;
+	height: auto;
+	max-width: 100%;
+}
+.manual-lead {
+	display: grid;
+	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+	align-items: center;
+	gap: 8%;
+	padding-block: 52px 56px;
+}
+.manual-lead .mono,
+.kinetic-manual :is(.fm-eyebrow, .fm-period, .next-project .mono) {
+	color: var(--red);
+	letter-spacing: 0;
+}
+.manual-lead h1 {
+	margin: 30px 0 32px -0.025em;
+	font-size: 104px;
+	line-height: 0.98;
+}
+.manual-lead h1 em {
+	display: inline;
+	white-space: nowrap;
+}
+.manual-tag {
+	font: 26px / 1.25 var(--serif);
+}
+.manual-summary {
+	max-width: 52ch;
+	font-size: 17px;
+	color: var(--dim);
+	margin: 18px 0 26px;
+	text-wrap: pretty;
+}
+.manual-lead nav {
+	margin-top: 26px;
+}
+.manual-figure a {
+	display: block;
+	cursor: zoom-in;
+}
+.manual-figure img {
+	width: 100%;
+}
+.kinetic-manual .manual-panel {
+	width: min(100%, 455px);
+	justify-self: center;
+}
+.manual-figure .mono {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 14px;
+	gap: 12px;
+	color: var(--dim);
+}
+.manual-figure span {
+	color: var(--red);
+}
+.manual-spec {
+	margin-bottom: 32px;
+}
+.manual-spec > summary {
+	padding: 20px 0;
+	font-size: 17px;
+}
+.manual-spec > summary .mono {
+	margin-left: auto;
+	color: var(--dim);
+}
+.manual-spec > summary .chevron {
+	margin-left: 12px;
+	color: var(--red);
+}
+.manual-spec .fm-specification {
+	padding-block: 10px 32px;
+}
+.manual-spec .fm-specification h2 {
+	font-size: 16px;
+	align-items: baseline;
+}
+.manual-spec .fm-spec dt,
+.manual-spec .fm-spec time,
+.manual-spec .fm-spec-note,
+.manual-spec .fm-specification h2 span {
+	font-size: 11px;
+}
+.manual-spec .fm-spec dd {
+	font-size: 14px;
+}
+.kinetic-manual .fm-contents {
+	border-top: none;
+	padding-top: 0;
+}
+.kinetic-manual .fm-contents a,
+.kinetic-manual .fm-plate figcaption,
+.kinetic-manual .fm-marginalia li {
+	font-size: 13px;
+}
+.kinetic-manual .fm-plate figcaption > div {
+	font-size: 11px;
+}
+.kinetic-manual :is(.fm-feature, .fm-chapter, .fm-features, .fm-overview) {
+	border-color: var(--rule);
+}
+.kinetic-manual .fm-section-heading h2,
+.kinetic-manual .fm-body > h2 {
+	font-size: 62px;
+}
+.kinetic-manual .fm-feature h3 {
+	font-size: 40px;
+}
+.kinetic-manual .fm-install-alternative summary {
+	justify-content: space-between;
+}
+.kinetic-manual .fm-body > p {
+	font: 23px / 1.5 var(--serif);
+	color: var(--ink);
+}
+.kinetic-manual .project-result-grid {
+	display: grid;
+	gap: 50px;
+}
+.kinetic-manual .project-result-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 30px;
+}
+.kinetic-manual .project-result-label {
+	font: 11px / 1.5 var(--font-mono);
+	text-transform: uppercase;
+	color: var(--red);
+}
+.kinetic-manual .project-result-image {
+	margin-top: 15px;
+	width: 100%;
+	height: 380px;
+	object-fit: contain;
+	background: white;
+}
+.kinetic-manual .project-result-caption {
+	color: var(--dim);
+	font-size: 14px;
+	margin-top: 14px;
+}
+.kinetic-manual .project-result-caption strong {
+	color: var(--ink);
+	font-weight: 500;
+}
+.next-project {
+	border-top: 1px solid var(--rule);
+	padding-top: 48px;
+	margin-top: 80px;
+}
+.next-project a {
+	display: inline-block;
+	margin-top: 18px;
+	font: 48px / 1.1 var(--font-display);
+}
+.next-project svg {
+	font-size: 0.5em;
+	color: var(--red);
+}
+@media (max-width: 1300px) {
+	.manual-lead h1 {
+		font-size: 86px;
+	}
+}
+@media (max-width: 1100px) {
+	.manual-lead {
+		gap: 5%;
+		grid-template-columns: 1.15fr 1fr;
+	}
+	.manual-lead h1 {
+		font-size: 72px;
+	}
+	.manual-summary {
+		font-size: 16px;
+	}
+	.kinetic-manual .project-result-image {
+		height: 300px;
+	}
+}
+@media (max-width: 860px) {
+	.manual-lead {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 40px;
+		padding-block: 36px 44px;
+	}
+	.manual-lead h1 {
+		font-size: 66px;
+		margin-block: 22px;
+	}
+	.manual-tag {
+		font-size: 23px;
+	}
+	.manual-spec > summary {
+		font-size: 15px;
+	}
+	.manual-spec > summary .chevron {
+		margin-left: 0;
+	}
+	.kinetic-manual .fm-section-heading h2,
+	.kinetic-manual .fm-body > h2 {
+		font-size: 44px;
+	}
+	.kinetic-manual .fm-feature h3 {
+		font-size: 34px;
+	}
+	.kinetic-manual .fm-contents a {
+		gap: 8px;
+		font-size: 12px;
+	}
+	.kinetic-manual .project-result-pair {
+		gap: 14px;
+	}
+	.kinetic-manual .fm-body > p {
+		font-size: 20px;
+	}
+	.next-project {
+		margin-top: 50px;
+		padding-top: 32px;
+	}
+	.next-project a {
+		font-size: 38px;
+	}
+}
+@media (max-width: 580px) {
+	.manual-lead h1 {
+		font-size: 58px;
+	}
+	.kinetic-manual .project-result-pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.kinetic-manual .project-result-image {
+		height: auto;
+	}
+	.manual-spec .fm-spec > div {
+		grid-template-columns: 96px minmax(0, 1fr);
+	}
+	.kinetic-manual .fm-contents a {
+		font-size: 11px;
+	}
+}
+@media (max-width: 380px) {
+	.kinetic-manual .fm-contents a span:last-child {
+		display: none;
+	}
+	.manual-lead h1 {
+		font-size: 50px;
+	}
+}

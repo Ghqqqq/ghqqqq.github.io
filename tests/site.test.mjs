@@ -95,7 +95,7 @@ test("publications route and homepage navigation expose full publications", asyn
 	const projectsPage = await readRepo("src/pages/projects.astro");
 	const atlasIndexHero = await readRepo("src/components/AtlasIndexHero.astro");
 	const atlasIndexCss = await readRepo("src/styles/atlas-index.css");
-	const homepageHtml = await readBuilt("index.html");
+	const homepageHtml = await readBuilt("atlas/index.html");
 	const projectsHtml = await readBuilt("projects/index.html");
 	const blockProjectHtml = await readBuilt("projects/block/index.html");
 	const codexOverleafProjectHtml = await readBuilt(
@@ -410,7 +410,7 @@ test("homepage link interaction tokens stay inside the Atlas palette", async () 
 });
 
 test("homepage shell exposes the cobalt dual-surface navigation contract", async (t) => {
-	const homeHtml = await readBuilt("index.html");
+	const homeHtml = await readBuilt("atlas/index.html");
 	const publicationsHtml = await readBuilt("publications/index.html");
 	const resetCss = await readRepo("src/styles/reset.css");
 	const navbar = await readRepo("src/components/Navbar.astro");

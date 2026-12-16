@@ -6,7 +6,7 @@ import { terrainElevation } from "../src/components/atlas/terrain.ts";
 
 const projectFile = (path) => new URL(`../${path}`, import.meta.url);
 async function homepage() {
-	const html = await readFile(projectFile("dist/index.html"), "utf8");
+	const html = await readFile(projectFile("dist/atlas/index.html"), "utf8");
 	const papers = JSON.parse(html.match(/id="atlas-paper-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
 	return { html, papers };
 }
@@ -34,7 +34,7 @@ test("research markers sit on the three raised regions and the outer terrain fad
 });
 
 test("the atlas keeps its manuscript field and separate responsive scene anchors", async () => {
-	const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+	const html = await readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
 	assert.match(html, /class="atlas-manuscript"/);
 	assert.match(html, /class="manuscript-layer"/);
 	assert.ok((html.match(/class="ms-line(?: |")/g) ?? []).length >= 100);
@@ -44,7 +44,7 @@ test("the atlas keeps its manuscript field and separate responsive scene anchors
 });
 
 test("map annotations retain accessible paper context and a stable reading position", async () => {
-	const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+	const html = await readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
 	const data = JSON.parse(html.match(/id="atlas-paper-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
 	const pins = [...html.matchAll(/<button\b[^>]*data-paper-pin="([^"]+)"[^>]*>/g)];
 	assert.equal(pins.length, data.filter(p => p.selected).length);
@@ -243,16 +243,18 @@ test("existing section bookmarks resolve to the corresponding new views", () => 
 	assert.equal(resolveAtlasHash("#field%2Dagents"), "field-agents");
 });
 
-test("production does not include private hosting configuration and keeps the atlas alias", async () => {
+test("production does not include private hosting configuration and serves both homepages", async () => {
 	if (process.env.ATLAS_PRIVATE_PREVIEW !== "1") {
 		await assert.rejects(access(projectFile(".openai/hosting.json")), { code: "ENOENT" });
 	}
-	const alias = await readFile(projectFile("dist/atlas/index.html"), "utf8");
-	assert.match(alias, /http-equiv="refresh"/);
-	assert.match(alias, /url=\//);
+	const atlas = await readFile(projectFile("dist/atlas/index.html"), "utf8");
+	assert.doesNotMatch(atlas, /http-equiv="refresh"/);
+	assert.match(atlas, /data-atlas-world/);
+	const home = await readFile(projectFile("dist/index.html"), "utf8");
+	assert.match(home, /<div class="art" data-model\b/);
+	assert.doesNotMatch(home, /data-atlas-world|noindex/);
 	const controller = await readFile(projectFile("src/components/atlas/controller.ts"), "utf8");
-	assert.match(controller, /indexLink\.href = "\/#index"/);
-	assert.doesNotMatch(controller, /"\/atlas/);
+	assert.match(controller, /indexLink\.href = "\/atlas\/#index"/);
 });
 
 test("the current Douge Workshop and its independent fallback are preserved verbatim", async () => {

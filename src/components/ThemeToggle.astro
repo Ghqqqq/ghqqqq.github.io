@@ -47,16 +47,20 @@
 		};
 
 		const syncTheme = () => {
-			const storedTheme = localStorage.getItem(storageKey);
+			let storedTheme;
+			try { storedTheme = localStorage.getItem(storageKey); } catch { return; }
 			applyTheme(storedTheme === "light" ? "light" : "dark");
 		};
 
 		syncTheme();
+		window.addEventListener("pageshow", event => {
+			if (event.persisted) syncTheme();
+		});
 
 		button?.addEventListener("click", () => {
 			const nextTheme =
 				document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-			localStorage.setItem(storageKey, nextTheme);
+			try { localStorage.setItem(storageKey, nextTheme); } catch {}
 			applyTheme(nextTheme);
 		});
 	})();

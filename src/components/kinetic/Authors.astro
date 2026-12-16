@@ -1,0 +1,27 @@
+---
+interface Props {
+	names: string;
+}
+const { names } = Astro.props;
+---
+<p class="byline">{names.split(", ").map((author, index) => (
+	<>{index > 0 && ", "}{author.replace(/\*$/, "") === "Hengquan Guo" ? <strong>{author}</strong> : author}</>
+))}{names.includes("*") && <span>* Equal contribution</span>}</p>
+
+<style>
+	.byline {
+		color: var(--dim);
+		line-height: 1.65;
+		text-wrap: pretty;
+	}
+	.byline strong {
+		font-weight: 550;
+		color: var(--ink);
+		white-space: nowrap;
+	}
+	.byline span {
+		display: block;
+		font-size: 0.875em;
+		margin-top: 3px;
+	}
+</style>

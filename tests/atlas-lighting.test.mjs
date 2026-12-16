@@ -37,7 +37,7 @@ test("continuous drawing is confined to the visible research landscape", () => {
 });
 
 test("a lightweight responsive landscape is present before WebGL initializes", async () => {
-	const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+	const html = await readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
 	assert.equal((html.match(/class="atlas-poster"/g) ?? []).length, 2);
 	assert.match(html, /poster-mobile\.[^"\s]+\.jpg/);
 	assert.match(html, /poster-desktop\.[^"\s]+\.jpg/);

@@ -10,7 +10,7 @@ export function createResearchTrail(
 	positions: Map<string, Three.Vector3>,
 	elevation: (x: number, z: number) => number,
 	quiet: Three.Vector3,
-	annotations: HTMLElement,
+	root: HTMLElement,
 ) {
 	const ordered = orderTrailStops(
 		papers
@@ -55,7 +55,7 @@ export function createResearchTrail(
 	}
 	const curve = new DrapedPolyline();
 	curve.arcLengthDivisions = 2400;
-	const geometry = new THREE.TubeGeometry(curve, 1000, 0.026, 6, false);
+	const geometry = new THREE.TubeGeometry(curve, 1000, 0.042, 6, false);
 	const vertices = geometry.getAttribute("position");
 	const weights = new Float32Array(vertices.count * 3);
 	for (let i = 0; i < vertices.count; i++)
@@ -73,7 +73,7 @@ export function createResearchTrail(
 		uniforms: {
 			clock: { value: 0 },
 			quiet: { value: quiet },
-			strength: { value: 1 },
+			until: { value: 1 },
 			color: { value: new THREE.Color(0xf5ff65) },
 		},
 		vertexShader: `
@@ -85,12 +85,14 @@ export function createResearchTrail(
 			}`,
 		fragmentShader: `
 			uniform float clock; uniform vec3 quiet;
-			uniform float strength; uniform vec3 color;
+			uniform float until; uniform vec3 color;
 			varying vec3 regionWeights; varying float pathPosition;
 			void main() {
+				if (pathPosition > until) discard;
 				float dim = smoothstep(0.08, 0.92, dot(regionWeights, quiet));
 				float stream = pow(1.0 - fract(pathPosition - clock * 0.035), 22.0);
-				gl_FragColor = vec4(color, mix(0.64 + stream * 0.36, 0.13, dim) * strength);
+				float core = smoothstep(.93, 1., pathPosition / max(.001, until));
+				gl_FragColor = vec4(mix(color,vec3(1.),stream*.8), mix(.84 + max(core,stream)*.16, .13, dim));
 				#include <colorspace_fragment>
 			}`,
 	});
@@ -100,62 +102,93 @@ export function createResearchTrail(
 	path.renderOrder = 2;
 	group.add(path);
 	const traveler = new THREE.Mesh(
-		new THREE.SphereGeometry(0.075, 12, 8),
+		new THREE.SphereGeometry(0.12, 16, 12),
 		new THREE.MeshBasicMaterial({ color: 0xf5ff65, fog: false }),
 	);
 	group.add(traveler);
-	const years = ordered.flatMap((paper, index) => {
-		if (index && ordered[index - 1].year === paper.year) return [];
-		const label = document.createElement("span");
-		label.className = "research-trail-year";
-		label.textContent = String(paper.year);
-		label.dataset.trailYear = String(paper.year);
-		label.setAttribute("aria-hidden", "true");
-		label.hidden = true;
-		annotations.append(label);
-		return [{ label, point: positions.get(paper.id)! }];
+	// TubeGeometry's U is 3D arc length. Convert the horizontal route's
+	// year boundaries to that space so each stop lands on the actual paper.
+	const arc = curve.getLengths();
+	const control = root.querySelector<HTMLInputElement>("#trail-through");
+	const count = root.querySelector<HTMLOutputElement>("[data-trail-count]");
+	const years = Array.from(
+		root.querySelectorAll<HTMLElement>("[data-trail-year]"),
+	);
+	const endpoint = root.querySelector<HTMLAnchorElement>(
+		"[data-trail-endpoint]",
+	)!;
+	const screen = new THREE.Vector3();
+	const stages = years.map((label) => {
+		const year = Number(label.dataset.trailYear);
+		const papers = ordered.filter((stop) => stop.year <= year);
+		const last = papers.at(-1)!;
+		const t = lengths[horizontal.indexOf(last)] / lengths.at(-1)!;
+		return {
+			year,
+			count: papers.length,
+			id: last.id,
+			end: arc[Math.round(t * (arc.length - 1))] / arc.at(-1)!,
+		};
 	});
+	let target = 1;
+	let exploring = false;
+	function change() {
+		if (!control || !count) return;
+		const index = control.valueAsNumber;
+		const stage = stages[index];
+		if (!stage) return;
+		target = stage.end;
+		const paper = papers.find((p) => p.id === stage.id)!;
+		endpoint.dataset.readPaper = stage.id;
+		endpoint.href = `/publications/${stage.id}/`;
+		endpoint.title = paper.title;
+		endpoint.setAttribute("aria-label", `${stage.year}: ${paper.title}`);
+		endpoint.textContent = `${stage.year} \u2197`;
+		count.value = stage.count + (stage.count === 1 ? " work" : " works");
+		control.setAttribute(
+			"aria-valuetext",
+			`Through ${stage.year}, ${count.value}`,
+		);
+		control.style.setProperty(
+			"--progress",
+			`${(index / (years.length - 1)) * 100}%`,
+		);
+		years.forEach((label, i) => {
+			label.toggleAttribute("data-future", i > index);
+			label.toggleAttribute("data-current", i === index);
+		});
+	}
+	change();
 	return {
 		group,
-		update(time: number, visible: boolean) {
+		control,
+		change,
+		project(camera: Three.Camera, overview: boolean, box?: DOMRect) {
+			endpoint.hidden = !overview || !box || target === 1;
+			if (endpoint.hidden) return;
+			screen.copy(traveler.position).project(camera);
+			const x = ((screen.x + 1) * innerWidth) / 2;
+			const y = ((1 - screen.y) * innerHeight) / 2;
+			endpoint.hidden = y < 80 || y > innerHeight - 113;
+			endpoint.style.left = `${x}px`;
+			endpoint.style.top = `${y}px`;
+		},
+		through: () => stages[control?.valueAsNumber ?? -1]?.year ?? Infinity,
+		update(time: number, visible: boolean, overview: boolean, blend: number) {
 			group.visible = visible;
 			material.uniforms.clock.value = time;
-			traveler.position.copy(curve.getPointAt((time * 0.035) % 1));
-		},
-		project(
-			camera: Three.Camera,
-			visible: boolean,
-			bounds: DOMRect | undefined,
-		) {
-			const placed: { x: number; y: number }[] = [];
-			for (const { label, point } of years) {
-				const p = point.clone().project(camera);
-				const x = (p.x * 0.5 + 0.5) * innerWidth;
-				const y = (-p.y * 0.5 + 0.5) * innerHeight;
-				label.hidden =
-					!visible ||
-					!bounds ||
-					p.z > 1 ||
-					x < bounds.left ||
-					x > bounds.right ||
-					y < Math.max(72, bounds.top) ||
-					y > Math.min(innerHeight - 70, bounds.bottom);
-				if (label.hidden) continue;
-				let top = y + 10;
-				while (
-					placed.some(
-						(other) =>
-							Math.abs(other.x - x) < 48 && Math.abs(other.y - top) < 21,
-					)
-				)
-					top += 21;
-				label.style.left = `${x + 9}px`;
-				label.style.top = `${top}px`;
-				placed.push({ x, y: top });
-			}
-		},
-		dispose() {
-			for (const { label } of years) label.remove();
+			const limit = overview ? target : 1;
+			const current = material.uniforms.until;
+			const settling = Math.abs(limit - current.value) > 0.0005;
+			current.value =
+				settling && exploring === overview
+					? THREE.MathUtils.lerp(current.value, limit, blend)
+					: limit;
+			exploring = overview;
+			const progress =
+				settling || limit < 1 ? current.value : (time * 0.035) % 1;
+			traveler.position.copy(curve.getPointAt(progress));
+			return settling;
 		},
 	};
 }

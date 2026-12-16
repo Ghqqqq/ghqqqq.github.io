@@ -33,7 +33,7 @@ const entries = await Promise.all(
    const { data } = project;
    const href = `/projects/${project.id}`;
    const date = github?.firstRelease?.date ?? data.date.toISOString().slice(0, 7);
-   return <li class="fm-catalogue-row">
+   return <li class="fm-catalogue-row" id={project.id} style="scroll-margin-top: 80px">
     <span class="fm-entry-number">{String(index + 1).padStart(2, "0")}</span>
     <div class="fm-catalogue-project"><h2><a href={href}>{data.title}<span aria-hidden="true"> ↗</span></a></h2>
      {data.thumbnail && <a class:list={["fm-thumbnail", !data.screenshots && "fm-thumbnail--figure"]} href={href} aria-label={`Open ${data.title}`}><Image src={data.thumbnail} alt={data.thumbnailAlt ?? data.title} widths={[336, 672]} sizes="168px" width={336} format="webp" /></a>}

@@ -1,0 +1,131 @@
+---
+import portrait from "../assets/profile-bird-original.png";
+import EditionSwitch from "../components/EditionSwitch.astro";
+import SnakeGame from "../components/SnakeGame.astro";
+import "../components/kinetic/kinetic.css";
+
+interface Props {
+	title?: string;
+	description?: string;
+	section?: "publications" | "projects";
+}
+
+const {
+	title,
+	description = "Reinforcement learning and bandits, from theoretical foundations to agentic and multimodal systems.",
+	section,
+} = Astro.props;
+const pageTitle = title ? `${title} · Hengquan Guo` : "Hengquan Guo";
+const canonical = new URL(
+	Astro.url.pathname.replace(/^\/kinetic(?=\/|$)/, "") || "/",
+	Astro.site,
+);
+const socialImage = new URL("/img/og.png", Astro.site);
+const home = section ? "/kinetic/" : "";
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		{Astro.url.pathname === "/" && <script is:inline>
+			(() => {
+				const query = new URLSearchParams(location.search);
+				const bookmark = /^#(?:paper-|field-|publications-|(?:index|journey|profile|practice|overview|publications|research-interests)$)/.test(location.hash) || query.has("surface");
+				let saved;
+				try { saved = localStorage.getItem("homepage-edition"); } catch {}
+				if (bookmark || (saved === "atlas" && !query.has("view")))
+					location.replace("/atlas/" + location.search + location.hash);
+			})();
+		</script>}
+		<title>{pageTitle}</title>
+		<link rel="canonical" href={canonical} />
+		<link rel="apple-touch-icon" href="/favicon-bird.png" />
+		<meta name="theme-color" content="#0c0d10" />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={socialImage} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:type" content="website" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={pageTitle} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={socialImage} />
+		{description && <meta name="description" content={description} />}
+		<script is:inline>
+			try {
+				if (localStorage.getItem("homepage-theme") === "light") {
+					document.documentElement.dataset.theme = "light";
+					document.querySelector('meta[name="theme-color"]').content = "#f6f6f2";
+				}
+			} catch {}
+		</script>
+		<link rel="icon" href="/favicon-bird.png" />
+		<link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
+	</head>
+	<body>
+		<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+			<symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></symbol>
+			<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+			<symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+			<symbol id="section" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5Q12 10 19 6.5M5 17.5Q12 14 19 17.5"/></symbol>
+			<symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M15.5 15.5 22 22M7 10.5h7M10.5 7v7"/></symbol>
+			<symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .4 5"/></symbol>
+			<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14M16 5v14"/></symbol>
+			<symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z"/></symbol>
+		</svg>
+		<header class="top wrap" data-section={section}>
+			<div class="brand">
+				<button class="robin-logo" aria-label="View Robin up close" title="View Robin up close" aria-haspopup="dialog" aria-controls="robin-view">
+					<img src={portrait.src} width="44" height="44" alt=""/>
+				</button>
+				<a href={home || "#home"} aria-label="Hengquan Guo, home">Hengquan Guo</a>
+			</div>
+			<nav aria-label="Primary">
+				{section && <a class="folio-home" href={home} aria-label="Home" title="Home">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 2l9 8v11h-6v-7H9v7H3Z"/></svg>
+				</a>}
+				<a href={`${home}#research`}>Research</a>
+				<a href={`${home}#about`}>About</a>
+				<a href="/kinetic/publications/" aria-current={section === "publications" ? "page" : undefined}>Publications<svg><use href="#arrow"/></svg></a>
+				<a href="/kinetic/projects/" aria-current={section === "projects" ? "page" : undefined}>Projects<svg><use href="#arrow"/></svg></a>
+			</nav>
+			<div class="view-options">
+			<EditionSwitch from="kinetic" />
+			<button class="theme" aria-label="Dark theme" title="Light theme" aria-pressed="true">
+				<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 0 0 17Z"/></svg>
+			</button>
+			</div>
+		</header>
+		<dialog id="robin-view" aria-labelledby="robin-name">
+			<div class="robin-sheet">
+				<button data-close-robin title="Close" aria-label="Close" autofocus>
+					<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+				</button>
+				<div class="robin-stage">
+					<img src={portrait.src} width="256" height="256" alt="Robin, Hengquan Guo’s blue bird with a golden star"/>
+				</div>
+				<div class="robin-credit">
+					<h2 id="robin-name">Robin<em>.</em></h2>
+					<div class="tools" hidden>
+						<button data-motion title="Pause motion" aria-pressed="false" aria-label="Pause motion"><svg><use href="#pause"/></svg></button>
+						<button data-front title="Face forward" aria-label="Face forward"><svg><use href="#reset"/></svg></button>
+					</div>
+				</div>
+			</div>
+		</dialog>
+		<main id="home">
+			<slot />
+		</main>
+		<footer class="wrap">
+			<span>© {new Date().getFullYear()} Hengquan Guo. Powered by <a href="https://openai.com/codex/">Codex</a> &amp; <a href="https://claude.com/claude-code">Claude Code</a>. <SnakeGame /></span>
+			<a href="mailto:guohq46@qq.com">guohq46@qq.com</a>
+			<a href="#home">Back to top ↑</a>
+		</footer>
+		<div class="snake-board-wrap wrap" id="snake-board-wrap"><div class="snake-board" id="snake-board"></div></div>
+		<script>
+			import { mount } from "../components/kinetic/controls";
+			mount();
+		</script>
+	</body>
+</html>

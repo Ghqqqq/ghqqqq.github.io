@@ -1,0 +1,150 @@
+---
+import Authors from "../../../components/kinetic/Authors.astro";
+import FolioIndex from "../../../components/kinetic/FolioIndex.astro";
+import {
+	byPublicationDate,
+	paperPath,
+} from "../../../components/kinetic/publications";
+import KineticFolio from "../../../layouts/KineticFolio.astro";
+
+const papers = await byPublicationDate();
+const years = [...new Set(papers.map((p) => p.data.year))].map((year) => ({
+	year,
+	id: `year-${year}`,
+	entries: papers.filter((p) => p.data.year === year),
+}));
+---
+
+<KineticFolio section="publications" title="Publications" description="Hengquan Guo’s research in reinforcement learning, constrained optimization, bandits and agentic systems.">
+	<FolioIndex section="publications" count={papers.length}
+		marks={years.map(({id, year, entries}) => ({ id, label: String(year), weight: entries.length }))} />
+	{years.map(({id, year, entries}) => (
+		<section id={id} class="year-block" aria-labelledby={`heading-${year}`}>
+			<h2 id={`heading-${year}`}>{year}<sup class="mono">{String(entries.length).padStart(2, "0")}</sup>
+				<span class="print-frame" aria-hidden="true">
+					<canvas class="impression" width="146" height="146" style="width:100%;height:auto"></canvas>
+				</span>
+			</h2>
+			<ol>
+				{entries.map(({id, data, print}) =>
+					<li>
+						<a href={paperPath(id)} data-print={print} aria-labelledby={`title-${id}`}>
+							<div>
+								<h3 id={`title-${id}`}>{data.title}</h3>
+								<Authors names={data.authors} />
+							</div>
+							<div class="venue" title={data.venue}>
+								{data.venueShort ?? data.venue}
+								{data.venueShort && data.status === "submitted" && <span class="mono">Submitted</span>}
+								{data.venue.includes("Applied Data Science Track") && <span class="mono">ADS track</span>}
+								{data.venue.includes("Oral") && <span class="mono">Oral</span>}
+							</div>
+							<svg aria-hidden="true"><use href="#arrow"/></svg>
+						</a>
+					</li>
+				)}
+			</ol>
+		</section>
+	))}
+</KineticFolio>
+
+<style>
+	.year-block {
+		display: grid;
+		grid-template-columns: 19% minmax(0, 1fr);
+		padding-bottom: 46px;
+		border-top: 1px solid var(--rule);
+	}
+	.year-block:last-child { padding-bottom: 0; }
+	.year-block h2 {
+		position: sticky;
+		top: calc(var(--bar) + 20px);
+		align-self: start;
+		margin-top: 21px;
+		font-size: 60px;
+		line-height: 1;
+		font-variant-numeric: lining-nums;
+	}
+	.year-block sup {
+		display: inline-block;
+		vertical-align: top;
+		color: var(--red);
+		padding: 8px 0 0 10px;
+	}
+	.print-frame {
+		display: block;
+		width: min(79%, 146px);
+		aspect-ratio: 1;
+		margin: 13px 0 0 -6px;
+		pointer-events: none;
+	}
+	.year-block:has(li:only-child) .print-frame {
+		margin-top: 4px;
+		width: 68px;
+	}
+	.impression {
+		display: block;
+		opacity: 0;
+		transition: opacity .18s;
+	}
+	.impression.active { opacity: 1; }
+	.year-block ol { list-style: none; }
+	.year-block li + li {
+		border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	}
+	.year-block a {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(96px, 12%) 25px;
+		align-items: start;
+		gap: 4%;
+		padding: 30px 0;
+		font-size: 15px;
+	}
+	.year-block h3 {
+		font: 475 24px/1.3 Geist, sans-serif;
+		margin-bottom: 11px;
+		text-wrap: pretty;
+		max-width: 62ch;
+	}
+	.venue {
+		padding-top: 5px;
+		font-size: 16px;
+		color: var(--dim);
+	}
+	.venue span {
+		display: block;
+		margin-top: 4px;
+	}
+	.year-block svg {
+		margin-top: 4px;
+		justify-self: end;
+		font-size: 21px;
+	}
+	@media (max-width: 1120px) {
+		.year-block h2 { font-size: 50px; }
+		.year-block h3 { font-size: 21px; }
+		.year-block a { font-size: 14px; gap: 3%; }
+	}
+	@media (max-width: 860px) {
+		.year-block h2 { font-size: 40px; }
+		.year-block a {
+			padding: 22px 0;
+			grid-template-columns: minmax(0, 1fr) 24px;
+			gap: 10px 12px;
+		}
+		.year-block a > div:first-child { grid-area: 2 / 1 / 3 / -1; }
+		.year-block h3 { font-size: 19px; margin-bottom: 8px; }
+		.venue { font: 12px/1.5 var(--font-mono); padding: 0; }
+		.venue span { display: inline; margin-left: 12px; }
+		.year-block svg { margin-top: 0; font-size: 17px; }
+	}
+	@media (max-width: 700px) {
+		.print-frame { display: none; }
+		.year-block {
+			grid-template-columns: minmax(0, 1fr);
+			padding-bottom: 21px;
+		}
+		.year-block h2 { position: static; margin-top: 23px; font-size: 46px; }
+		.year-block a { font-size: 13px; }
+	}
+</style>

@@ -573,6 +573,17 @@ html[data-atlas-intro] .survey-frame span {
 	}
 }
 
+/* At the chapter cut, the end of the catalogue can still be on screen.
+   Keep the whole remaining strip legible against the reading surface. */
+.atlas-experience[data-scene-visible="false"] .atlas-research {
+	background: var(--atlas-blue);
+}
+.atlas-experience[data-scene-visible="true"] .reading-chapter {
+	--home-surface-text: #f4f0e8;
+	--home-surface-muted: #c6d0f3;
+	--primary-light: #f5ff65;
+}
+
 /* The notebook has no scene; formulas remain independent. */
 .atlas-experience[data-scene-visible="false"] .atlas-world {
 	opacity: 0;
@@ -584,15 +595,176 @@ html[data-atlas-intro] .survey-frame span {
 .atlas-experience[data-scene-visible="false"] .atlas-poster {
 	visibility: hidden;
 }
-.research-trail-year {
+.trail-control {
+	display: none;
+	position: relative;
+	z-index: 9;
+	grid-column: 2;
+	grid-row: 1;
+	align-self: end;
+	justify-self: start;
+	width: min(385px, calc(100% - 300px));
+	margin: 0 0 0.4rem 30px;
+	align-items: center;
+	gap: 1rem;
+	font: 11px / 1.2 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	color: #e3eeff;
+}
+.atlas-experience[data-scene-ready="true"] .trail-control {
+	display: flex;
+}
+.atlas-experience[data-scene-ready="true"]
+	.atlas-opening:has(.trail-control)
+	.survey-frame-meta {
+	display: none;
+}
+.trail-control output {
+	min-width: 8ch;
+	padding-bottom: 9px;
+	white-space: nowrap;
+}
+.trail-axis {
+	flex: 1;
+	position: relative;
+	padding: 0 8px;
+	height: 46px;
+}
+.trail-axis input {
 	position: absolute;
-	padding: 2px 4px;
-	color: #f5ff65;
-	background: #1735d6;
-	border-left: 1px solid #f5ff65;
-	font: 11px / 1.25 var(--font-mono);
-	letter-spacing: 0.02em;
+	top: -3px;
+	left: 8px;
+	appearance: none;
+	cursor: ew-resize;
+	width: calc(100% - 16px);
+	height: 44px;
+	border: none;
+	background:
+		linear-gradient(to right, #f5ff65 var(--progress, 100%), #f4f7ff52 0) center
+		/ calc(100% - 10px) 1px no-repeat;
+	margin: 0;
+	padding: 0;
+	border-radius: 0;
+}
+.trail-axis input:focus-visible {
+	outline: 1px solid #f5ff65;
+	outline-offset: 3px;
+}
+.trail-axis input::-webkit-slider-thumb {
+	appearance: none;
+	width: 10px;
+	height: 10px;
+	background: #f5ff65;
+	border: 2px solid #1735d6;
+	box-shadow: 0 0 0 1px #f5ff65;
+	transform: rotate(45deg);
+}
+.trail-axis input::-moz-range-thumb {
+	width: 7px;
+	height: 7px;
+	border-radius: 0;
+	background: #f5ff65;
+	border: 2px solid #1735d6;
+	box-shadow: 0 0 0 1px #f5ff65;
+	transform: rotate(45deg);
+}
+.trail-dates {
+	position: absolute;
 	pointer-events: none;
+	display: flex;
+	justify-content: space-between;
+	inset: 31px 13px auto;
+}
+.trail-dates span {
+	display: flex;
+	justify-content: center;
+	width: 0;
+	color: #d7e3ff;
+}
+.trail-dates span[data-future] {
+	color: #a3baff;
+}
+.trail-dates span[data-current] {
+	color: #f5ff65;
+}
+.trail-dates span:not([data-current])::before {
+	content: "";
+	width: 1px;
+	height: 8px;
+	background: currentColor;
+	position: absolute;
+	top: -16px;
+}
+@media (min-width: 861px) and (max-height: 820px),
+	(min-width: 861px) and (max-width: 1180px) {
+	.opening-map-space .survey-frame-caption,
+	.opening-map-space .survey-frame-coordinate {
+		display: none;
+	}
+	.opening-map-space .survey-frame {
+		inset-block-start: 22px;
+	}
+	.atlas-opening .opening-map-space {
+		min-height: 484px;
+	}
+	.atlas-opening {
+		padding-top: 4rem;
+	}
+	.field-pin-count {
+		margin-top: 4px;
+	}
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+	.trail-control {
+		width: calc(100% - 243px);
+		margin-left: 20px;
+	}
+	.trail-control output,
+	.atlas-surface-controls--overview > span {
+		display: none;
+	}
+	.field-pin-name {
+		font-size: 1rem;
+	}
+	.field-pin-count {
+		font-size: 9px;
+	}
+}
+@media (max-width: 860px) {
+	.atlas-opening .atlas-surface-controls--overview {
+		align-self: start;
+		justify-self: center;
+		padding: 0;
+	}
+	.trail-control {
+		grid-column: 1;
+		grid-row: 2;
+		margin: 0 auto;
+		width: min(365px, 100%);
+		gap: 0.5rem;
+	}
+	.trail-control output {
+		min-width: 8ch;
+	}
+	.atlas-opening .opening-map-space {
+		margin-top: 40px;
+	}
+	.atlas-opening {
+		row-gap: 1rem;
+	}
+}
+@media (max-width: 360px) {
+	.trail-control output {
+		display: none;
+	}
+	.atlas-opening .opening-copy h1 {
+		font-size: 2.75rem;
+	}
+}
+@media print {
+	.atlas-experience .atlas-opening .trail-control {
+		display: none;
+	}
 }
 .atlas-experience[data-motion="paused"] .atlas-world {
 	transition: none;
@@ -610,4 +782,58 @@ html[data-atlas-intro] .survey-frame span {
 	body.page-home #theme-toggle {
 		transition-property: none;
 	}
+}
+
+.atlas-about,
+.journey-entries {
+	scroll-margin-top: 92px;
+}
+.reader-toolbar .reader-switch {
+	margin-inline-end: 10px;
+}
+.reader-toolbar [data-reader-record] {
+	margin-inline-end: auto;
+}
+@media (max-width: 510px) {
+	.reader-toolbar [data-reader-record] {
+		display: none;
+	}
+}
+
+[data-scene-ready="fallback"]
+	:is(.atlas-surface-controls, [data-reset-camera]) {
+	display: none;
+}
+.atlas-experience .trail-endpoint {
+	position: absolute;
+	z-index: 4;
+	transform: translate(-50%, 17px);
+	pointer-events: auto;
+	text-decoration: none;
+	white-space: nowrap;
+	font: 500 12px / 1 var(--font-mono);
+	padding: 8px;
+	color: #0b216f;
+	background: #f5ff65;
+}
+.trail-endpoint::before,
+.trail-endpoint::after {
+	content: "";
+	position: absolute;
+	top: -17px;
+	left: 50%;
+	background: inherit;
+	width: 1px;
+	height: 17px;
+	box-shadow: 0 0 0 1px #0b216f75;
+}
+.trail-endpoint::after {
+	width: 7px;
+	height: 7px;
+	border: 2px solid #0b216f;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+}
+.atlas-experience .trail-endpoint:is(:hover, :focus-visible) {
+	background: #fff;
 }

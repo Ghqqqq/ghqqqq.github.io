@@ -1,0 +1,179 @@
+---
+import { render } from "astro:content";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import { fields } from "../../../components/atlas/atlas-data";
+import Authors from "../../../components/kinetic/Authors.astro";
+import {
+	byPublicationDate,
+	paperPath,
+} from "../../../components/kinetic/publications";
+import KineticFolio from "../../../layouts/KineticFolio.astro";
+
+export const getStaticPaths = (async () => {
+	const papers = await byPublicationDate();
+	return papers.map((publication, index) => ({
+		params: { publication: publication.id },
+		props: {
+			publication,
+			source: papers.find(
+				(paper) => paper.id === publication.data.lineage?.sourceId,
+			),
+			index,
+			next: papers[index + 1],
+			previous: papers[index - 1],
+			derived: papers.filter(
+				(paper) => paper.data.lineage?.sourceId === publication.id,
+			),
+		},
+	}));
+}) satisfies GetStaticPaths;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { publication, index, previous, next, derived, source } = Astro.props;
+const { data, body } = publication;
+const { Content } = await render(publication);
+const { lineage } = data;
+const fieldIndex = fields.findIndex(
+	(f) => f.category === data.homepageCategory,
+);
+const status =
+	data.status &&
+	{
+		conference: "Conference",
+		journal: "Journal",
+		submitted: "Submitted",
+		preprint: "Preprint",
+	}[data.status];
+const scholar = `https://scholar.google.com/scholar?q=${encodeURIComponent(`"${data.title}"`)}`;
+const n = String(index + 1).padStart(2, "0");
+---
+<KineticFolio section="publications" title={data.title} description={data.description}>
+	<a class="folio-back" href={`/kinetic/publications/#year-${data.year}`}>
+		<svg aria-hidden="true"><use href="#back" /></svg> Publications
+	</a>
+	<article class="paper-page">
+		<header>
+			<p class="mono"><time datetime={String(data.year)}>{data.year}</time>{status && <> / {status}</>}</p>
+			<h1>{data.title}<span class="folio-dot">.</span></h1>
+			<Authors names={data.authors} />
+			<p class="published-in">{data.venue}</p>
+			<nav class="folio-actions" aria-label="Paper resources">
+				{data.link ?
+					<a href={data.link}>{data.link.startsWith("https://arxiv.org/") ? "Read on arXiv" : "Read paper"}<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+					: <a href={scholar}>Search Google Scholar<svg aria-hidden="true"><use href="#arrow"/></svg></a>}
+			</nav>
+		</header>
+		<figure>
+			<canvas class="plate" data-print={publication.print} aria-hidden="true"></canvas>
+			<figcaption class="mono">Fig. {n} <b>/</b> {fields[fieldIndex]?.short ?? data.venueShort ?? data.year}</figcaption>
+		</figure>
+		<div class="paper-note">
+			{body?.trim() ? <Content /> : <p>{data.description}</p>}
+			{lineage && <div class="citation">
+				<span class="mono">{lineage.label}</span>
+				<p>{lineage.text}</p>
+				<a href={paperPath(lineage.sourceId)} data-print={source?.print}>{lineage.sourceTitle} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+			</div>}
+			{derived.map(p => <div class="citation">
+				<span class="mono">Subsequent work</span>
+				<a href={paperPath(p.id)} data-print={p.print}>{p.data.title} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+			</div>)}
+		</div>
+	</article>
+	<nav class="adjacent" aria-label="More publications">
+		{[previous, next].map((item, i) => item && <a href={paperPath(item.id)} data-print={item.print} rel={i ? "next" : "prev"}>
+			<span class="mono">
+				<svg aria-hidden="true"><use href="#back"/></svg>
+				{i ? "Next" : "Previous"} / {item.data.year}
+			</span>
+			{item.data.title}
+		</a>)}
+	</nav>
+</KineticFolio>
+
+<style>
+	.paper-page {
+		display: grid;
+		grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+		gap: 42px 7%;
+		padding: 56px 0 80px;
+	}
+	.paper-page header { font-size: 18px; }
+	.paper-page h1 {
+		font-size: 72px;
+		margin: 22px 0 28px -0.025em;
+		line-height: 1.04;
+		text-wrap: balance;
+	}
+	.paper-page header .mono, .citation .mono { color: var(--red); }
+	.published-in { margin-top: 12px; color: var(--dim); font-size: 15px; }
+	.paper-page nav { margin-top: 22px; }
+	.paper-page figure {
+		grid-area: 1 / 2;
+		align-self: center;
+		margin: 0;
+	}
+	.paper-page .plate {
+		width: min(100%, 434px);
+		margin: auto;
+	}
+	.paper-page figcaption {
+		color: var(--dim);
+		margin-top: 16px;
+		text-align: center;
+	}
+	.paper-page figcaption b { font-weight: 400; margin: 0 8px; color: var(--red); }
+	.paper-note {
+		padding-top: 28px;
+		border-top: 1px solid var(--rule);
+		font: 24px/1.5 var(--serif);
+		text-wrap: pretty;
+	}
+	.paper-note :global(code) { font: 0.74em var(--font-mono); }
+	.citation {
+		display: grid;
+		gap: 8px;
+		margin-top: 34px;
+		font: 16px/1.55 Geist, sans-serif;
+	}
+	.citation p { color: var(--dim); }
+	.citation a { width: fit-content; }
+	.citation svg { color: var(--red); }
+	.adjacent {
+		border-top: 1px solid var(--rule);
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12%;
+		padding: 32px 0 0;
+		font-size: 17px;
+		text-wrap: pretty;
+	}
+	.adjacent a[rel="next"] { grid-column: 2; text-align: right; }
+	.adjacent .mono { display: flex; align-items: center; gap: 10px; color: var(--dim); margin-bottom: 12px; }
+	.adjacent svg { font-size: 16px; color: var(--red); }
+	.adjacent a[rel="next"] .mono { flex-direction: row-reverse; }
+	.adjacent a[rel="next"] svg { transform: rotate(180deg); }
+	@media (max-width: 1300px) {
+		.paper-page h1 { font-size: 60px; }
+		.paper-page header { font-size: 16px; }
+	}
+	@media (max-width: 1000px) {
+		.paper-page h1 { font-size: 50px; }
+		.paper-page { gap: 32px 4%; }
+	}
+	@media (max-width: 760px) {
+		.paper-page { grid-template-columns: minmax(0, 1fr); padding: 36px 0 44px; }
+		.paper-page h1 { font-size: 44px; margin-block: 16px 22px; }
+		.paper-page header { font-size: 15px; }
+		.published-in { font-size: 14px; }
+		.paper-note { grid-row: 2; font-size: 21px; padding-top: 22px; }
+		.paper-page figure { grid-area: 3 / 1; }
+		.paper-page .plate { width: 188px; }
+		.paper-page figcaption { margin-top: 8px; }
+		.adjacent { grid-template-columns: minmax(0, 1fr); font-size: 15px; gap: 28px; }
+		.adjacent a[rel="next"] { grid-column: auto; text-align: left; }
+		.adjacent a[rel="next"] .mono { justify-content: flex-end; }
+	}
+	@media (max-width: 410px) {
+		.paper-page h1 { font-size: 38px; }
+	}
+</style>

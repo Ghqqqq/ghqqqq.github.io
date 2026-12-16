@@ -18,17 +18,19 @@ export function layoutFieldTags(
 	anchors: TagAnchor[],
 	viewportWidth: number,
 	slots: number,
+	box?: Pick<DOMRect, "left" | "width">,
 ): FieldTag[] {
 	if (!anchors.length) return [];
-	const start = viewportWidth * SLOT_START;
-	const slotWidth = (viewportWidth - RIGHT_MARGIN - start) / slots;
+	const start = box ? box.left + 24 : viewportWidth * SLOT_START;
+	const slotWidth =
+		(box ? box.width - 20 : viewportWidth - RIGHT_MARGIN - start) / slots;
 	const band = Math.max(
 		BAND_TOP,
 		Math.min(...anchors.map((anchor) => anchor.y)) - LEADER_RISE,
 	);
 	return anchors.map(({ slot, x, y }) => {
 		const left = start + slot * slotWidth;
-		const width = slotWidth - SLOT_GAP;
+		const width = slotWidth - (box && box.width < 660 ? 14 : SLOT_GAP);
 		const from = Math.min(x, left);
 		const to = Math.max(x, left + width);
 		return {

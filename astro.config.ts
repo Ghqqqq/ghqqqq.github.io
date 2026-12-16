@@ -17,7 +17,7 @@ const config = defineConfig({
 			themes: [homepageCodeTheme],
 		}),
 		mdx(),
-		sitemap(),
+		sitemap({ filter: (page) => !new URL(page).pathname.startsWith('/kinetic/') }),
 		homepageIntegration({
 			name: 'Hengquan Guo',
 			openGraph: {

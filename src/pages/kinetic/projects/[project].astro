@@ -1,0 +1,80 @@
+---
+import { Image } from "astro:assets";
+import { render } from "astro:content";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import { projectCatalogue } from "../../../components/kinetic/projects";
+import SpecSheet from "../../../components/projects/SpecSheet.astro";
+import KineticFolio from "../../../layouts/KineticFolio.astro";
+import { getProjectGitHub, screenshotEdition } from "../../../lib/projects";
+import "../../../styles/project-manual.css";
+import "../../../components/kinetic/manual.css";
+
+export const getStaticPaths = (async () => {
+	const entries = await projectCatalogue();
+	return entries.map(({ project, number }, index) => ({
+		params: { project: project.id },
+		props: { project, number, other: entries[(index + 1) % entries.length] },
+	}));
+}) satisfies GetStaticPaths;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { project, number, other } = Astro.props;
+const { data } = project;
+const { Content } = await render(project);
+const [github, edition] = await Promise.all([
+	getProjectGitHub(data.github),
+	screenshotEdition(data.screenshots),
+]);
+const titleLines = data.titleLines ?? [{ text: data.title }];
+const image = data.thumbnail ?? data.image;
+const summaryInBody = project.body?.includes(data.summary);
+---
+<KineticFolio section="projects" title={data.title} description={data.description}>
+	<article class="kinetic-manual">
+		<a class="folio-back" href={`/kinetic/projects/#${project.id}`}>
+			<svg aria-hidden="true"><use href="#back" /></svg> Projects
+		</a>
+		<header class="manual-lead">
+			<div>
+				<p class="mono">{number} / {data.kind}</p>
+				<h1>{titleLines.map((line, i) => <>{i > 0 && " "}{line.italic ? <em>{line.text}</em> : line.text}</>)}<span class="folio-dot">.</span></h1>
+				<p class="manual-tag">{data.tagline}</p>
+				{!summaryInBody && <p class="manual-summary">{data.summary}</p>}
+				<nav class="folio-actions" aria-label="Project resources">
+					{data.links.map(link => <a href={link.href}>{link.label}<svg aria-hidden="true"><use href="#arrow"/></svg></a>)}
+				</nav>
+			</div>
+			{image && <figure class:list={["manual-figure", {"manual-panel": data.screenshots}]}>
+				<a href={image.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size image: ${data.thumbnailAlt ?? data.title}`}>
+					<Image src={image} alt={data.thumbnailAlt ?? data.title} loading="eager" format="webp" widths={[360, image.width]} sizes="(max-width: 860px) 90vw, 40vw" quality={92} />
+				</a>
+				<figcaption class="mono"><span>Fig. {number}</span>{edition ? `Screenshots from ${edition}` : data.thumbnailCaption ?? data.title}</figcaption>
+			</figure>}
+		</header>
+		<details class="manual-spec">
+			<summary>
+				<span>Technical specifications</span>
+				<span class="mono">{github?.latestStable?.tag ?? data.status.value}</span>
+				<span class="chevron" aria-hidden="true"></span>
+			</summary>
+			<SpecSheet entries={data.spec} github={github} repository={data.github} />
+		</details>
+		<div class="fm-body"><Content /></div>
+		{other.project.id !== project.id &&
+			<nav class="next-project" aria-label="More projects">
+				<p class="mono">Next project / {other.number}</p>
+				<a href={other.href}>{other.project.data.title} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+			</nav>}
+	</article>
+</KineticFolio>
+
+<script>
+	const spec = document.querySelector<HTMLDetailsElement>(".manual-spec");
+	if (spec) {
+		const expandSpec = () => { spec.open = true; };
+		document.querySelectorAll('a[href="#spec-title"]').forEach(link =>
+			link.addEventListener("click", expandSpec)
+		);
+		if (location.hash === "#spec-title") expandSpec();
+	}
+</script>

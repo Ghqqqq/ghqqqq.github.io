@@ -1,0 +1,127 @@
+---
+import ManuscriptLayer from "../components/ManuscriptLayer.astro";
+import Kinetic from "./Kinetic.astro";
+
+interface Props {
+	title: string;
+	description: string;
+	section: "publications" | "projects";
+}
+---
+<Kinetic {...Astro.props}>
+	<div class="folio">
+		<ManuscriptLayer />
+		<div class="wrap folio-page">
+			<slot />
+		</div>
+	</div>
+</Kinetic>
+
+<style is:global>
+	.top nav .folio-home {
+		display: none;
+	}
+	html[data-theme] .folio .manuscript-layer {
+		opacity: 0.09;
+		--ms-tempo: 1.5;
+	}
+	.folio .ms-line {
+		letter-spacing: 0;
+	}
+	.folio-page {
+		position: relative;
+		min-height: calc(100svh - 92px);
+		padding-block: calc(var(--bar) + 52px) 80px;
+	}
+	.folio h1 {
+		margin: 0;
+		line-height: 1;
+		text-wrap: pretty;
+		overflow-wrap: anywhere;
+	}
+	.folio h1 em {
+		display: inline;
+		margin: 0;
+	}
+	.folio h1 em::before {
+		content: none;
+	}
+	.folio .folio-dot {
+		color: var(--red);
+	}
+	.folio-back,
+	.folio-actions,
+	.folio-actions a {
+		display: flex;
+		align-items: center;
+	}
+	.folio-back {
+		font-size: 14px;
+		gap: 10px;
+		width: fit-content;
+	}
+	.folio-back svg,
+	.folio-actions svg {
+		color: var(--red);
+	}
+	.folio-actions {
+		gap: 14px 26px;
+		flex-wrap: wrap;
+		font-size: 15px;
+		font-weight: 500;
+	}
+	.folio-actions a {
+		gap: 7px;
+		min-height: 28px;
+	}
+	@media screen and (max-width: 1023px) {
+		html[data-theme] .folio .manuscript-layer {
+			display: block;
+			opacity: 0.055;
+		}
+		.folio .ms-line:not(:nth-child(3n)) {
+			display: none;
+		}
+	}
+	@media (max-width: 860px) {
+		.folio-page {
+			padding-block: calc(var(--bar) + 26px) 48px;
+		}
+		.folio-actions {
+			gap: 6px 18px;
+			font-size: 14px;
+		}
+	}
+	@media (max-width: 620px) {
+		.top[data-section] {
+			gap: 8px;
+		}
+		.top[data-section] nav {
+			flex: 1;
+			justify-content: space-evenly;
+			gap: 8px;
+		}
+		.top[data-section] nav a {
+			min-height: 40px;
+		}
+		.top[data-section] nav .folio-home {
+			display: grid;
+			place-items: center;
+			width: 23px;
+		}
+		.top nav .folio-home svg {
+			display: block;
+			width: 17px;
+			height: 17px;
+		}
+	}
+	@media (max-width: 380px) {
+		.top[data-section] {
+			width: 95%;
+			gap: 5px;
+		}
+		.top[data-section] nav { gap: 6px; }
+		.top[data-section] .robin-logo { width: 32px; height: 32px; }
+		.top[data-section] .theme { width: 24px; }
+	}
+</style>

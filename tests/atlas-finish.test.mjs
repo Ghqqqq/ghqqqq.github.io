@@ -25,7 +25,7 @@ test("reversing a surface reveal starts at its current visible value", () => {
 });
 
 test("the published homepage enables the refinements without a comparison shell", async () => {
-  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
   const controller = await readFile(new URL("../src/components/atlas/controller.ts", import.meta.url), "utf8");
   const world = await readFile(new URL("../src/components/atlas/world.ts", import.meta.url), "utf8");
   assert.doesNotMatch(html, /data-finish-study|data-finish-reference|data-detail-prototype/);
@@ -34,7 +34,7 @@ test("the published homepage enables the refinements without a comparison shell"
 });
 
 test("depth treatment retains the original formula count and supplies all three depth bands", async () => {
-  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/atlas/index.html", import.meta.url), "utf8");
   assert.equal((html.match(/data-ms-depth="/g) ?? []).length, 132);
   for(const depth of ["far", "mid", "near"]) assert.ok(html.includes('data-ms-depth="' + depth + '"'));
 });

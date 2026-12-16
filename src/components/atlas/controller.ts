@@ -119,15 +119,11 @@ export function mountAtlasExperience() {
 	let scrollFrame = 0;
 	let folioFrame = 0;
 	const disposers: (() => void)[] = [];
-	const headingLink = document.querySelector<HTMLAnchorElement>(
-		'.site-nav a[href="/"]',
-	);
-	if (headingLink) headingLink.href = "/";
 	const indexLink = document.querySelector<HTMLAnchorElement>(
 		'.site-nav a[href="/publications"]',
 	);
 	if (indexLink) {
-		indexLink.href = "/#index";
+		indexLink.href = "/atlas/#index";
 		indexLink.dataset.openAtlasIndex = "";
 	}
 	function listen(

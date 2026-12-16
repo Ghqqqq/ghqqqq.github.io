@@ -1,0 +1,100 @@
+---
+import { type Edition, otherEdition } from "./editions";
+
+interface Props {
+	from: Edition;
+	reader?: boolean;
+}
+const { from, reader } = Astro.props;
+const target = from === "atlas" ? "kinetic" : "atlas";
+const name = target === "atlas" ? "Atlas" : "Kinetic";
+const label =
+	target === "atlas"
+		? "Switch to Atlas, the mountain edition"
+		: "Switch to Kinetic, the instrument edition";
+---
+
+<a href={otherEdition(from, Astro.url.pathname)}
+	data-switch-edition={target}
+	class:list={["edition-switch", reader && "reader-switch"]}
+	title={label} aria-label={label}>
+	<svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" aria-hidden="true">
+		{target === "atlas" ?
+			<><path d="m1.5 18 6-10 3 4.5L15 4l7.5 14zM7.5 18l3-5.5M12.6 8.5l2.2 1.2 2.3-1.6"/><path d="M4.5 21h15" opacity=".6"/></> :
+			<><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="11" ry="4.8" transform="rotate(-33 12 12)"/><ellipse cx="12" cy="12" rx="4" ry="9.5" transform="rotate(-33 12 12)"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></>}
+	</svg>
+	<span>{name}</span>
+</a>
+
+<script>
+	import { otherEdition } from "./editions";
+	function currentAnchor() {
+		const reader = document.querySelector<HTMLDialogElement>("[data-atlas-reader]");
+		if (reader?.open) {
+			const paper = reader.querySelector<HTMLElement>("[data-reader-paper]:not([hidden])")?.dataset.readerPaper;
+			if (paper) return "#paper-" + paper;
+		}
+		const atlas = document.querySelector<HTMLElement>("[data-atlas-experience]");
+		if (!atlas && !document.querySelector("[data-model]")) return location.hash;
+		const chapters = document.querySelectorAll<HTMLElement>("#research, #journey, #profile, #practice, #about, #experience, #awards, #service");
+		let active = "";
+		for (const chapter of chapters)
+			if (chapter.getBoundingClientRect().top <= Math.min(innerHeight * .4, 160)) active = chapter.id;
+		if (document.documentElement.scrollHeight - innerHeight - scrollY <= 2)
+			return "#service";
+		if (active === "research") {
+			if (atlas?.dataset.view === "index") return "#index";
+			const field = atlas?.dataset.field ?? document.querySelector<HTMLElement>("details[data-direction][open]")?.dataset.direction;
+			if (field && field !== "all") return "#field-" + field;
+		}
+		return active ? "#" + active : "";
+	}
+
+	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-switch-edition]")) {
+		const to = link.dataset.switchEdition!;
+		const update = () => {
+			link.href = otherEdition(to === "atlas" ? "kinetic" : "atlas",location.pathname,currentAnchor());
+		};
+		link.addEventListener("pointerenter", update);
+		link.addEventListener("focus", update);
+		link.addEventListener("contextmenu", update);
+		link.addEventListener("click", (e) => {
+			update();
+			if (e.defaultPrevented || e.button || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+			try {
+				localStorage.setItem("homepage-edition", to);
+			} catch {
+				// Explicit edition routes work without browser storage.
+			}
+		});
+	}
+</script>
+
+<style>
+	a.edition-switch {
+		position: relative;
+		display: inline-flex;
+		flex-shrink: 0;
+		justify-content: center;
+		align-items: center;
+		gap: 8px;
+		min-width: 34px;
+		min-height: 38px;
+		padding: 0 3px;
+		color: inherit;
+		text-decoration: none;
+		font: 500 13px / 1.2 var(--font-sans, Geist), sans-serif;
+		transition: color 180ms ease;
+	}
+	.edition-switch svg {width: 21px;height: 21px;stroke-width: 1.45;}
+	.edition-switch::after {display: none;}
+	a.edition-switch:hover, a.edition-switch:focus-visible {color: var(--red, var(--primary));}
+	:global(html[data-home-hero="visible"]) :global(.site-nav) .edition-switch:is(:hover,:focus-visible) {color: #f5ff65;}
+	.reader-switch span {display: none;}
+	@media(max-width: 960px) {
+		.edition-switch span {display: none;}
+	}
+	@media (max-width: 620px) {
+		a.edition-switch { min-width: 32px; padding-inline: 0; }
+	}
+</style>
