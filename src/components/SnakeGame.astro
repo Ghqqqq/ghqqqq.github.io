@@ -1,280 +1,77 @@
 ---
+import "./snake/snake.css";
+
+interface Props {
+	edition: "kinetic" | "atlas";
+}
+const { edition } = Astro.props;
+const icons = {
+	close: "M5 5l14 14M5 19 19 5",
+	reset: "M4 4v6h6M4 10a8.5 8.5 0 1 1 .4 5",
+	audio: "M3 9h4l5-4v14l-5-4H3z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12",
+	mute: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M16 15l6-6",
+	play: "M6 4l13 8-13 8Z",
+	pause: "M8 5v14M16 5v14",
+	down: "M12 4v16M5 13l7 7 7-7",
+	up: "M12 20V4M5 11l7-7 7 7",
+	right: "M4 12h16M13 5l7 7-7 7",
+	left: "M20 12H4M11 5l-7 7 7 7",
+	demo: "M4 8h16v12H4ZM12 8V4m-1 0h2M2 12v4m20-4v4M9 13v2m6-2v2",
+	record:
+		"M6 3h12v6a6 6 0 1 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5m11-7h4v2a5 5 0 0 1-5 5m-5 3v5m-4 1h8",
+};
 ---
-
-<button
-	class="snake-trigger"
-	id="snake-trigger"
-	type="button"
-	aria-label="Toggle snake game"
-	title="Toggle snake game"
-	aria-expanded="false"
-	aria-controls="snake-board-wrap"
->
-	<span class="snake-trigger-dot"></span><span class="snake-trigger-dot"></span>
-</button>
-
-<style is:global>
-	.snake-trigger {
-		appearance: none;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 2px;
-		width: 1.6rem;
-		height: 1.25rem;
-		cursor: pointer;
-		padding: 0;
-		border: 0;
-		border-radius: 0;
-		background: transparent;
-		color: inherit;
-	}
-
-	.snake-trigger-dot {
-		display: block;
-		width: 4px;
-		height: 8px;
-		background: #33ff00;
-		opacity: 0.6;
-		transition: opacity 0.2s ease;
-	}
-
-	.snake-trigger:hover .snake-trigger-dot,
-	.snake-trigger:focus-visible .snake-trigger-dot {
-		animation: snake-blink 0.6s ease-in-out infinite alternate;
-	}
-
-	.snake-trigger:focus-visible {
-		outline: 1px solid var(--primary);
-		outline-offset: 2px;
-	}
-
-	@keyframes snake-blink {
-		from { opacity: 0.4; }
-		to { opacity: 1; }
-	}
-
-	.snake-board-wrap {
-		overflow: hidden;
-		max-height: 0;
-		transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-			opacity 0.3s ease;
-		opacity: 0;
-		margin-top: 0;
-	}
-
-	.snake-board-wrap.open {
-		max-height: 200px;
-		opacity: 1;
-		margin-top: 1rem;
-	}
-
-	.snake-board {
-		display: grid;
-		grid-template-columns: repeat(36, 1fr);
-		gap: 2px;
-		padding: 6px;
-		width: 100%;
-		max-width: 720px;
-		margin: 0 auto;
-	}
-
-	html[data-theme="dark"] .snake-board { background: #000; }
-	html[data-theme="light"] .snake-board { background: #fff; }
-
-	.snake-cell {
-		aspect-ratio: 1 / 1;
-	}
-
-	html[data-theme="dark"] .snake-cell { background: #000; }
-	html[data-theme="light"] .snake-cell { background: #fff; }
-
-	.snake-cell.s {
-		background: #33ff00;
-		border-radius: 1px;
-		box-shadow:
-			inset 0 0 0 1px rgba(0, 0, 0, 0.35),
-			inset 0 0 2px rgba(180, 255, 150, 0.6);
-	}
-
-	.snake-cell.h {
-		background: #5fff33;
-		border-radius: 1px;
-		box-shadow:
-			inset 0 0 0 1px rgba(0, 0, 0, 0.35),
-			inset 0 0 3px rgba(220, 255, 200, 0.85);
-	}
-
-	.snake-cell.f {
-		background: transparent;
-		border: 1px solid #33ff00;
-		border-radius: 1px;
-	}
-
-	@media (max-width: 768px) {
-		.snake-trigger { display: none; }
-		.snake-board-wrap { display: none; }
-	}
-</style>
-
+<dialog id="snake-board-wrap" class="snake-game" data-edition={edition} aria-labelledby="snake-name" data-phase="ready">
+	<svg class="sg-symbols" aria-hidden="true">
+		{Object.entries(icons).map(([name,d])=><symbol id={"sg-"+name} viewBox="0 0 24 24"><path d={d}/></symbol>)}
+	</svg>
+	<div class="sg-stage">
+		<div class="sg-top">
+			<h2 id="snake-name">Snake<em>.</em></h2>
+			<div class="sg-tally" aria-label="Scoreboard">
+				<div><span data-score-name>Score</span><strong data-score>000</strong></div>
+				<div><span><svg aria-hidden="true"><use href="#sg-record"/></svg>Best</span><strong data-best>000</strong></div>
+			</div>
+			<div class="sg-tools">
+				<button type="button" data-sound aria-pressed="false" title="Enable sound" aria-label="Enable sound"><svg><use href="#sg-mute"/></svg></button>
+				<button type="button" data-reset-snake title="New game" aria-label="New game"><svg><use href="#sg-reset"/></svg></button>
+				<button type="button" data-exit title="Close Snake" aria-label="Close Snake"><svg><use href="#sg-close"/></svg></button>
+			</div>
+		</div>
+		<div class="sg-frame">
+			<div id="snake-board" role="group" aria-label="Snake board" tabindex="0" aria-keyshortcuts="ArrowUp ArrowRight ArrowDown ArrowLeft W A S D Space">
+				<canvas data-field-art aria-hidden="true"></canvas>
+				<div class="sg-model" aria-hidden="true"></div>
+				<div class="sg-outcome" hidden>
+					<span data-result></span>
+					<strong data-result-title></strong>
+					<button type="button" data-replay><svg><use href="#sg-reset"/></svg><span>Play again</span></button>
+				</div>
+			</div>
+		</div>
+		<div class="sg-panel">
+			<div class="sg-paces" role="group" aria-label="Speed">
+				{["Chill", "Classic", "Rush"].map((name)=>
+					<button type="button" data-pace={name.toLowerCase()} aria-pressed={name==="Classic" ? "true":"false"}>{name}</button>)}
+			</div>
+			<div class="sg-progress" role="img" aria-label="0 of 5 collected">
+				{[1,2,3,4].map(()=> <i></i>)}
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 9l7 .8-5.2 4.8 1.4 6.9-6.1-3.4-6.2 3.4 1.4-6.9L2 9.8 9.1 9Z"/></svg>
+				<span class="sg-rest">Paused</span>
+			</div>
+			<div class="sg-actions">
+				<button type="button" data-demo aria-pressed="false" title="Watch autoplay"><svg><use href="#sg-demo"/></svg><span>Demo</span></button>
+				<button type="button" data-play autofocus><svg><use href="#sg-play"/></svg><span>Play</span></button>
+			</div>
+		</div>
+		<div class="sg-pad" role="group" aria-label="Steer">
+			{(["left","up","down","right"] as const).map(dir=>
+				<button type="button" data-turn={dir} aria-label={"Turn " +dir} title={"Turn " +dir}><svg><use href={"#sg-"+dir}/></svg></button>)}
+		</div>
+		<div class="sg-live" role="status" aria-live="polite" aria-atomic="true"></div>
+	</div>
+</dialog>
 <script>
-	(() => {
-		const COLS = 36;
-		const ROWS = 8;
-		const TOTAL = COLS * ROWS;
-		const TICK = 160;
-
-		const board = document.getElementById("snake-board")!;
-		const wrap = document.getElementById("snake-board-wrap")!;
-		const trigger = document.getElementById("snake-trigger")!;
-
-		const cells: HTMLDivElement[] = [];
-		for (let i = 0; i < TOTAL; i++) {
-			const cell = document.createElement("div");
-			cell.className = "snake-cell";
-			board.appendChild(cell);
-			cells.push(cell);
-		}
-
-		let snake: number[] = [];
-		let dir = 1; // 1=right, -1=left, COLS=down, -COLS=up
-		let food = -1;
-		let alive = false;
-		let wandering = true;
-		let timer: number | null = null;
-		let open = false;
-
-		function idx(r: number, c: number) { return r * COLS + c; }
-		function row(i: number) { return Math.floor(i / COLS); }
-		function col(i: number) { return i % COLS; }
-
-		function placeFood() {
-			let pos: number;
-			do {
-				pos = Math.floor(Math.random() * TOTAL);
-			} while (snake.includes(pos));
-			food = pos;
-		}
-
-		function reset() {
-			const startR = Math.floor(ROWS / 2);
-			const startC = Math.floor(COLS / 4);
-			snake = [idx(startR, startC), idx(startR, startC - 1), idx(startR, startC - 2), idx(startR, startC - 3)];
-			dir = 1;
-			wandering = true;
-			placeFood();
-		}
-
-		function render() {
-			for (let i = 0; i < TOTAL; i++) {
-				const cl = cells[i].classList;
-				cl.remove("s", "h", "f");
-			}
-			for (let i = 1; i < snake.length; i++) {
-				cells[snake[i]].classList.add("s");
-			}
-			cells[snake[0]].classList.add("h");
-			if (food >= 0) cells[food].classList.add("f");
-		}
-
-		function wanderDir(): number {
-			const head = snake[0];
-			const r = row(head);
-			const c = col(head);
-
-			const possible: number[] = [];
-			if (c < COLS - 1) possible.push(1);
-			if (c > 0) possible.push(-1);
-			if (r < ROWS - 1) possible.push(COLS);
-			if (r > 0) possible.push(-COLS);
-
-			// filter out reverse
-			const reverse = -dir;
-			const filtered = possible.filter(d => d !== reverse);
-
-			// prefer current direction
-			if (filtered.includes(dir)) {
-				if (Math.random() < 0.7) return dir;
-			}
-			return filtered[Math.floor(Math.random() * filtered.length)];
-		}
-
-		function tick() {
-			if (!alive) return;
-
-			if (wandering) {
-				dir = wanderDir();
-			}
-
-			const head = snake[0];
-			const nextHead = head + dir;
-			const headR = row(head);
-			const headC = col(head);
-
-			// wall collision
-			if (dir === 1 && headC === COLS - 1) { reset(); render(); return; }
-			if (dir === -1 && headC === 0) { reset(); render(); return; }
-			if (dir === COLS && headR === ROWS - 1) { reset(); render(); return; }
-			if (dir === -COLS && headR === 0) { reset(); render(); return; }
-
-			// self collision
-			if (snake.includes(nextHead)) { reset(); render(); return; }
-
-			snake.unshift(nextHead);
-			if (nextHead === food) {
-				placeFood();
-			} else {
-				snake.pop();
-			}
-			render();
-		}
-
-		function start() {
-			if (alive) return;
-			reset();
-			alive = true;
-			render();
-			timer = window.setInterval(tick, TICK);
-		}
-
-		function stop() {
-			alive = false;
-			if (timer !== null) { clearInterval(timer); timer = null; }
-		}
-
-		function toggle() {
-			open = !open;
-			trigger.setAttribute("aria-expanded", String(open));
-			if (open) {
-				wrap.classList.add("open");
-				start();
-			} else {
-				wrap.classList.remove("open");
-				stop();
-			}
-		}
-
-		trigger.addEventListener("click", toggle);
-
-		document.addEventListener("keydown", (e) => {
-			if (!open || !alive) return;
-
-			if (e.key === "Escape") {
-				toggle();
-				return;
-			}
-
-			let newDir: number | null = null;
-			if (e.key === "ArrowRight") newDir = 1;
-			else if (e.key === "ArrowLeft") newDir = -1;
-			else if (e.key === "ArrowDown") newDir = COLS;
-			else if (e.key === "ArrowUp") newDir = -COLS;
-
-			if (newDir !== null && newDir !== -dir) {
-				dir = newDir;
-				wandering = false;
-				e.preventDefault();
-			}
-		});
-	})();
+	import { mountSnake } from "./snake/controller";
+	mountSnake();
 </script>

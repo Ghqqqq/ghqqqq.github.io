@@ -28,6 +28,9 @@ const label =
 
 <script>
 	import { otherEdition } from "./editions";
+	import { installBridge } from "./edition-bridge";
+	const plate = document.querySelector<HTMLElement>("[data-bridge]");
+	const bridge = plate && installBridge(plate);
 	function currentAnchor() {
 		const reader = document.querySelector<HTMLDialogElement>("[data-atlas-reader]");
 		if (reader?.open) {
@@ -66,6 +69,7 @@ const label =
 			} catch {
 				// Explicit edition routes work without browser storage.
 			}
+			bridge?.(e,link);
 		});
 	}
 </script>

@@ -1,10 +1,81 @@
 import * as T from "three";
 
+// The annular insert is printed in its own UV space. Its height map uses
+// the same glyphs as the gold inlay, with no screen-space text overlay.
+export function inscribedSeat(venue: string, year: string, key: T.Vector3) {
+	const plate = document.createElement("canvas");
+	plate.width = plate.height = 512;
+	const pen = plate.getContext("2d")!;
+	pen.translate(256, 256);
+	pen.textAlign = "center";
+	pen.textBaseline = "middle";
+	pen.fillStyle = "#10141c";
+	pen.fillRect(-256, -256, 512, 512);
+	for (const r of [162, 243]) {
+		pen.strokeStyle = "#dbac76";
+		pen.lineWidth = 3;
+		pen.beginPath();
+		pen.arc(0, 0, r, 0, Math.PI * 2);
+		pen.stroke();
+	}
+	function arc(text: string, top: boolean) {
+		const step = Math.min(top ? 0.24 : 0.28, 2.55 / text.length);
+		pen.font = "bold 66px monospace";
+		for (let i = 0; i < text.length; i++) {
+			pen.save();
+			pen.rotate((top ? 1 : -1) * step * (i - (text.length - 1) / 2));
+			pen.fillStyle = "#ffdfa5";
+			pen.fillText(text[i], 0, top ? -199 : 206, 190 * step);
+			pen.restore();
+		}
+	}
+	arc(venue, true);
+	arc(year, false);
+	for (const sign of [-1, 1]) {
+		pen.fillStyle = "#ff7747";
+		pen.fillRect(sign * 203 - 17, -5, 34, 10);
+	}
+	const map = new T.CanvasTexture(plate);
+	map.anisotropy = 8;
+	map.colorSpace = T.SRGBColorSpace;
+	const material = new T.MeshStandardMaterial({
+		map,
+		bumpMap: map,
+		bumpScale: -0.0008,
+		metalness: 0.32,
+		roughness: 0.46,
+	});
+	material.onBeforeCompile = (shader) => {
+		shader.uniforms.keyPosition = { value: key };
+		shader.vertexShader = `uniform vec3 keyPosition;
+			varying vec2 refracted;
+			${shader.vertexShader}`.replace(
+			"#include <begin_vertex>",
+			`#include <begin_vertex>
+			vec3 incident = normalize(keyPosition * mat3(modelMatrix));
+			refracted = incident.xy;`,
+		);
+		shader.fragmentShader = `varying vec2 refracted;
+			${shader.fragmentShader}`.replace(
+			"#include <opaque_fragment>",
+			`
+			vec2 radial = (vMapUv - .5) * 2.;
+			vec2 focus = radial + .72 * refracted;
+			float petal = pow(abs(cos(8.*atan(focus.y,focus.x))), 4.);
+			float reflection = exp(-10. * dot(focus,focus));
+			outgoingLight = mix(outgoingLight, diffuseColor.rgb, .55);
+			outgoingLight += vec3(1.6,.035,.008)*reflection*(.15+.85*petal);
+			#include <opaque_fragment>`,
+		);
+	};
+	return material;
+}
+
 // Tangent follows the lathe. A shared, mipmapped grain map keeps the fine
 // scoring visible through the loupe without sparkling when seen edge-on.
 export function latheFinish() {
-	const width = 256,
-		height = 128;
+	const width = 1024,
+		height = 512;
 	const bytes = new Uint8Array(width * height * 4);
 	let seed = 1877;
 	const random = () => {
@@ -13,12 +84,14 @@ export function latheFinish() {
 	};
 	for (let y = 0; y < height; y++) {
 		const groove = random();
+		const score = random() > 0.465 ? random() : 0;
 		for (let x = 0; x < width; x++) {
 			const s = (x / width) * Math.PI * 2;
 			const trace =
 				groove * (0.6 + 0.33 * Math.sin(s * 4 + y)) +
 				0.21 * Math.cos(s + y * 27) +
-				random() * 0.08;
+				score * (1 + Math.cos(s + y * 0.113)) +
+				random() * 0.1;
 			const i = 4 * (y * width + x);
 			bytes[i] = 128 + 5 * random();
 			bytes[i + 1] = 128 + 86 * trace;
@@ -31,8 +104,8 @@ export function latheFinish() {
 	grain.minFilter = T.LinearMipmapLinearFilter;
 	grain.magFilter = T.LinearFilter;
 	grain.generateMipmaps = true;
-	grain.anisotropy = 4;
-	grain.repeat.set(12, 1);
+	grain.anisotropy = 8;
+	grain.repeat.set(5, 1);
 	grain.needsUpdate = true;
 
 	function brush(color: number, roughness: number, metalness = 0.88) {
@@ -40,9 +113,9 @@ export function latheFinish() {
 			color,
 			roughness,
 			metalness,
-			anisotropy: 0.44,
+			anisotropy: 0.56,
 			normalMap: grain,
-			normalScale: new T.Vector2(0.18, 0.41),
+			normalScale: new T.Vector2(0.18, 0.63),
 		});
 	}
 	return { brush, grain };
@@ -118,7 +191,7 @@ export function jewelCut() {
 	return cut;
 }
 
-export function corundum() {
+export function corundum(key: T.Vector3) {
 	const ruby = new T.MeshPhysicalMaterial({
 		color: 0x9a0113,
 		metalness: 0.25,
@@ -128,17 +201,20 @@ export function corundum() {
 		clearcoatRoughness: 0.055,
 	});
 	ruby.onBeforeCompile = (shader) => {
-		shader.vertexShader = `varying vec3 crown, internalRay;
+		shader.uniforms.softbox = { value: key };
+		shader.vertexShader = `uniform vec3 softbox;
+			varying vec3 crown, internalRay, keyLocal;
 			${shader.vertexShader}`.replace(
 			"#include <begin_vertex>",
 			`
 			#include <begin_vertex>
 			crown = position * 10.;
+			keyLocal = normalize(softbox * mat3(modelMatrix));
 			vec3 eye = normalize((modelViewMatrix * vec4(position,1.)).xyz);
 			internalRay = refract(eye, normalize(normalMatrix * normal), .568) * mat3(modelViewMatrix);
 		`,
 		);
-		shader.fragmentShader = `varying vec3 crown, internalRay;
+		shader.fragmentShader = `varying vec3 crown, internalRay, keyLocal;
 			${shader.fragmentShader}`.replace(
 			"#include <emissivemap_fragment>",
 			`
@@ -148,11 +224,24 @@ export function corundum() {
 			float facet = floor(sector + .5) * .392699;
 			vec3 wall = vec3(.72 * cos(facet), .72 * sin(facet), -.694);
 			vec3 bounce = reflect(rayIn, wall);
-			float fire = smoothstep(.56, 1., abs(dot(bounce,vec3(.52,-.8,.3))));
+			vec3 nextWall = normalize(vec3(-wall.xy + vec2(-wall.y,wall.x)*.17, wall.z));
+			vec3 second = reflect(bounce, nextWall);
+			// Split the returning light at the crown, one index per channel.
+			vec3 keyDir = normalize(vec3(-keyLocal.xy, .22 + .36 * abs(keyLocal.z)));
+			vec3 facetNormal = normalize(vec3(-crown.xy*.34,-1.));
+			vec3 spectrum = vec3(
+				dot(refract(second,facetNormal,1.756),keyDir),
+				dot(refract(second,facetNormal,1.764),keyDir),
+				dot(refract(second,facetNormal,1.779),keyDir));
+			vec3 sparkle = pow(abs(spectrum), vec3(14.));
+			float fire = smoothstep(.56, 1., abs(dot(bounce,keyDir)));
 			float star = abs(fract(sector + .5) - .5);
 			float band = smoothstep(.09,.7,length(hit)) * (1. - smoothstep(.8,1.4,length(hit)));
-			totalEmissiveRadiance += vec3(.16,.001,.006) + vec3(.75,.012,.005) *
-				(.14 + 2.42 * fire + .38 * star + .43 * band) + vec3(2.2,.92,.56) * pow(fire,8.) * star;
+			float caustic = pow(max(0., dot(normalize(vec3(hit.xy,.15)),keyDir)), 12.);
+			float edgeFire = pow(1. - 2.*star, 5.) * band;
+			totalEmissiveRadiance += vec3(.062,.001,.006) + vec3(.75,.012,.005) *
+				(.08 + 2.47 * fire + .38 * star + .38 * band) + vec3(2.2,.92,.56) * pow(fire,8.) * star
+				+ vec3(2.7,.87,.49)*sparkle + vec3(3.4,.48,.074) * caustic * (.35 + edgeFire);
 		`,
 		);
 	};

@@ -14,7 +14,7 @@ export function beginSurfaceReveal(
 		from,
 		to,
 		started: now,
-		duration: 680 * Math.max(0.2, Math.abs(to - from)),
+		duration: 880 * Math.max(0.2, Math.abs(to - from)),
 	};
 }
 

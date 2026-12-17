@@ -1,5 +1,3 @@
-import type { Plugin } from "vite";
-
 /**
  * Builds a Vite plugin that creates a virtual module.
  *
@@ -13,18 +11,18 @@ export function viteVirtualModulePluginBuilder(
 	name: string,
 	moduleContent: string,
 ) {
-	return function modulePlugin(): Plugin {
+	return function modulePlugin() {
 		const resolvedVirtualModuleId = `\0${moduleId}`; // Prefix with \0 to avoid conflicts
 
 		return {
 			name,
-			resolveId(id) {
+			resolveId(id: string) {
 				if (id === moduleId) {
 					return resolvedVirtualModuleId;
 				}
 				return;
 			},
-			load(id) {
+			load(id: string) {
 				if (id === resolvedVirtualModuleId) {
 					return moduleContent;
 				}

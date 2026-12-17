@@ -14,7 +14,9 @@ import {
 import { createChapterCut } from "./chapter-cut";
 import { createReaderTransition, visibleTitle } from "./reader-transition";
 import { decodeText } from "./text-decode";
+import { resolveWeather } from "./weather";
 import "./reader-transition.css";
+import { mountPortrait } from "../kinetic/portrait-controls";
 import { type AtlasView, type AtlasWorld, createAtlasWorld } from "./world";
 
 export function mountAtlasExperience() {
@@ -33,6 +35,11 @@ export function mountAtlasExperience() {
 		root.querySelectorAll<HTMLButtonElement>("[data-surface-mode]"),
 	);
 	const initialURL = new URL(location.href);
+	const weatherSelect = root.querySelector<HTMLSelectElement>(
+		"[data-weather-select]",
+	)!;
+	let weather = resolveWeather(initialURL.searchParams.get("weather"));
+	weatherSelect.value = weather;
 	const papers = JSON.parse(data.textContent ?? "[]") as Paper[];
 	const selected = papers.filter((p) => p.selected);
 	const research = document.querySelector<HTMLElement>("#research")!;
@@ -85,6 +92,9 @@ export function mountAtlasExperience() {
 	let surface = preferredSurface;
 	let disposed = false;
 	let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const robin = mountPortrait(() =>
+		root.querySelector<HTMLButtonElement>("[data-toggle-motion]")!.click(),
+	);
 	const readerTransition = createReaderTransition(reader, () => !paused);
 	let readerSource: HTMLElement | null = null;
 	let returnFocus: HTMLElement | null = null;
@@ -102,6 +112,7 @@ export function mountAtlasExperience() {
 	let previewPaper: string | null = null;
 	let previewField: FieldId | null = null;
 	function syncMotionButton() {
+		robin.sync(paused);
 		root!.dataset.motion = paused ? "paused" : "running";
 		const button = root!.querySelector<HTMLButtonElement>(
 			"[data-toggle-motion]",
@@ -154,6 +165,7 @@ export function mountAtlasExperience() {
 			index: phase === "research" && view === "index",
 			light: document.documentElement.dataset.theme === "light",
 			surface,
+			weather,
 		});
 	}
 	function setSurfaceMode(next: SurfaceMode, updateURL = false) {
@@ -172,11 +184,14 @@ export function mountAtlasExperience() {
 			const url = new URL(location.href);
 			if (next === "relief") url.searchParams.delete("surface");
 			else url.searchParams.set("surface", next);
+			if (weather === "auto") url.searchParams.delete("weather");
+			else url.searchParams.set("weather", weather);
 			history.replaceState(history.state, "", url);
 		}
 		syncWorld();
 	}
 	function updateSurfaceAvailability() {
+		weatherSelect.disabled = root!.dataset.sceneReady !== "true";
 		for (const button of surfaceButtons) {
 			button.disabled = root!.dataset.sceneReady !== "true";
 			button.title =
@@ -187,6 +202,10 @@ export function mountAtlasExperience() {
 						: "Contour study";
 		}
 	}
+	listen(weatherSelect, "change", () => {
+		weather = resolveWeather(weatherSelect.value);
+		setSurfaceMode("relief", true);
+	});
 	const sceneObserver = new MutationObserver(updateSurfaceAvailability);
 	sceneObserver.observe(root, {
 		attributes: true,
@@ -668,6 +687,10 @@ export function mountAtlasExperience() {
 	}
 	function navigateHashNow() {
 		cancelLineage();
+		weather = resolveWeather(
+			new URLSearchParams(location.search).get("weather"),
+		);
+		weatherSelect.value = weather;
 		const urlSurface = resolveSurfaceMode(
 			new URLSearchParams(location.search).get("surface"),
 		);

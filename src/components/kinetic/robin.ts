@@ -135,7 +135,9 @@ function feathers(skin: T.BufferGeometry, mobile: boolean) {
 		return seed / 4294967296;
 	};
 	const positions = [],
+		indices: number[] = [],
 		normals = [],
+		fibers = [],
 		tones = [];
 	const cells = skin.getIndex()!,
 		vertices = skin.getAttribute("position"),
@@ -146,7 +148,7 @@ function feathers(skin: T.BufferGeometry, mobile: boolean) {
 		side = new T.Vector3();
 	const down = new T.Vector3(),
 		axis = new T.Vector3(0, -1, 0);
-	const count = mobile ? 17000 : 44000;
+	const count = mobile ? 42000 : 74000;
 	for (let i = 0; i < count; i++) {
 		const tri = 3 * Math.floor((random() * cells.count) / 3);
 		const u = Math.sqrt(random()),
@@ -176,26 +178,43 @@ function feathers(skin: T.BufferGeometry, mobile: boolean) {
 		side.crossVectors(axis, n).normalize();
 		down.crossVectors(n, side);
 		const f = smoothstep(y, 62, 177);
-		const len = (0.7 + random() * 0.6) * (face ? 1.8 : 2 + 3.7 * f);
-		const lift = (0.36 + random() * 0.7) * (face ? 0.56 : 0.8 + f);
-		const width = (0.16 + random() * 0.28) * (0.7 + 0.55 * f);
-		const value = 0.86 + random() * 0.33;
-		for (const sign of [-1, 1, 0]) {
-			p.copy(root);
-			if (sign) p.addScaledVector(side, width * sign).addScaledVector(n, -0.06);
-			else
-				p.addScaledVector(down, len)
-					.addScaledVector(n, lift)
-					.addScaledVector(side, (random() - 0.5) * 1.9);
+		const len = (0.64 + random() * 0.67) * (face ? 2.2 : 2.8 + 4.2 * f);
+		const lift = (0.36 + random() * 0.7) * (face ? 0.55 : 1.1 + f);
+		const width = (0.19 + random() * 0.42) * (0.71 + 0.53 * f);
+		const value = 0.84 + random() * 0.29;
+		const bend =
+			(random() - 0.5) * 1.22 + 0.56 * Math.sin(root.x * 0.19 + root.y * 0.066);
+		const blade = positions.length / 3;
+		for (let j = 0; j < 5; j++) {
+			const t = j === 4 ? 1 : j < 2 ? 0 : 0.47;
+			const sign = j === 4 ? 0 : j % 2 ? 1 : -1;
+			p.copy(root)
+				.addScaledVector(down, len * t)
+				.addScaledVector(n, lift * (1.28 * t - 0.28 * t * t) - 0.038)
+				.addScaledVector(side, bend * t * t + width * sign * (1 - 0.55 * t));
 			positions.push(p.x, p.y, p.z);
-			normals.push(n.x, n.y, n.z);
-			tones.push(sign ? value * 0.94 : value * 1.08);
+			normals.push(n.x + side.x * 0.19 * sign, n.y, n.z + side.z * 0.19 * sign);
+			tones.push(value * (0.91 + 0.22 * t));
+			fibers.push(sign, t);
 		}
+		indices.push(
+			blade,
+			blade + 1,
+			blade + 2,
+			blade + 2,
+			blade + 1,
+			blade + 3,
+			blade + 2,
+			blade + 3,
+			blade + 4,
+		);
 	}
 	const geometry = new T.BufferGeometry();
+	geometry.setIndex(indices);
 	geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
 	geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
 	geometry.setAttribute("tone", new T.Float32BufferAttribute(tones, 1));
+	geometry.setAttribute("fiber", new T.Float32BufferAttribute(fibers, 2));
 	return geometry;
 }
 
@@ -269,27 +288,42 @@ const vertexShader = `
 	uniform float breath, sway;
 	#ifdef EYE
 		attribute vec3 eyePoint;
-		uniform float lid;
+		uniform float lid, wink;
+		varying float closed;
 		varying vec2 local;
 	#endif
 	#ifdef FEATHERS
 		attribute float tone;
+		attribute vec2 fiber;
+		uniform vec2 inertia;
+		varying vec2 vane;
 		varying float shade;
 	#endif
 	void main(){
 		#ifdef FEATHERS
 			shade=tone;
+			vane=fiber;
 		#endif
 		point = position;
 		#ifdef EYE
 			local=eyePoint.xy;
-			point.z-=lid*eyePoint.z*5.35;
+			closed=max(lid,step(0.,point.x)*wink);
+			point.z-=closed*eyePoint.z*5.35;
 		#endif
 		// Leave the breast planted. Feather roots and skin use the same neck bend.
 		float weight = smoothstep(-76.,-19.,position.y);
 		vec3 neck=vec3(4.,-6.,0.);
 		vec3 p=mix(point,neck+head*(point-neck),weight);
 		p.y+=breath*(.36+.64*weight);
+		#ifdef PLUMAGE
+			float bib = smoothstep(-123.,-67.,position.y) * (1.-smoothstep(-53.,-21.,position.y));
+			p.xz += normal.xz * bib * breath * 1.3;
+		#endif
+		#ifdef FEATHERS
+			float flex = fiber.y*fiber.y*(1.-.64*weight);
+			p.xy += inertia * flex;
+			p += normal * flex * (.32*breath + .26*length(inertia));
+		#endif
 		#ifdef CREST
 			p.x+=sway*smoothstep(100.,130.,position.y);
 		#endif
@@ -308,10 +342,14 @@ const fragmentShader = `
 	#ifdef EYE
 		varying vec2 local;
 		uniform vec2 gaze;
-		uniform float lid;
+		varying float closed;
+	#endif
+	#ifdef STAR
+		uniform float shine;
 	#endif
 	#ifdef FEATHERS
 		varying float shade;
+		varying vec2 vane;
 	#endif
 	float hash(vec2 p){
 		vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -361,17 +399,25 @@ const fragmentShader = `
 			vec3 crownColor=texture2D(portrait,vec2(clamp(uv.x,.37,.64),1.-(116.+.14*(y-120.))/256.)).rgb;
 			float mask=(1.-smoothstep(36.,46.,abs(xy.x-123.)))*smoothstep(119.,129.,y)*(1.-smoothstep(167.,173.,y));
 			color=mix(color,mix(crownColor*.78,chinColor,chin),mask*facing);
-			color*=.77+.21*n.z+.12*dot(n,light)+.156*down+.075*tufts;
-			color+=vec3(.018,.09,.13)*rim;
+			color*=.71+.25*n.z+.19*dot(n,light)+.18*down+.093*tufts;
+			color+=vec3(.016,.086,.156)*rim;
+			// A narrow cool backlight catches the feather tips as the head turns.
+			float silk=pow(max(0.,dot(n,normalize(vec3(.83,.54,.25)))),5.);
+			color+=vec3(.015,.10,.16)*silk*(.76+.45*down);
 			vec2 offset=(xy-vec2(117.,155.))/vec2(33.,11.);
 			color*=1.-.32*exp(-dot(offset,offset))*front;
 			#ifdef FEATHERS
-				color*=shade;
+				float rachis = 1.-smoothstep(.0,.24,abs(vane.x));
+				float fringe = sin(31.*vane.y-5.*abs(vane.x))*.5+.5;
+				float fine = 1.-smoothstep(.04,.28,fwidth(vane.y));
+				color*=shade*(1.+fine*(.09*rachis+.045*fringe-.033));
+				color+=vec3(.035,.086,.1)*vane.y*vane.y*(rim+silk*.52);
 			#endif
 		#endif
 		#ifdef CREST
 			color=mix(vec3(.003,.105,.53),paint.rgb,smoothstep(.72,1.,paint.a)*.68);
-			color*=.86+.14*dot(n,light);
+			color*=.85+.21*dot(n,light)+.09*noise(vec2(xy.x+xy.y*.26,xy.y*.1));
+			color+=vec3(.018,.16,.25)*rim*.66;
 		#endif
 		#ifdef EYE
 			// The iris moves inside the eye. Its corneal reflections stay
@@ -379,46 +425,61 @@ const fragmentShader = `
 			vec2 iris=local-gaze*vec2(.31,.21);
 			float radius=length(iris*vec2(1.04,1.12));
 			float fiber=noise(vec2(atan(iris.y,iris.x)*17.,radius*3.));
-			vec3 irisColor=mix(vec3(.011,.029,.145),vec3(.012,.22,.34),
-				smoothstep(.25,.85,-local.y)*(.5+.5*fiber));
-			color=mix(irisColor,vec3(.009,.017,.086),1.-smoothstep(.48,.66,radius));
-			color=mix(color,vec3(.012,.038,.117),smoothstep(.78,1.,length(local)));
+			vec3 irisColor=mix(vec3(.009,.033,.13),vec3(.016,.22,.34),
+				smoothstep(.17,.85,-local.y)*(.62+.38*fiber));
+			irisColor+=vec3(.01,.075,.12)*fiber*smoothstep(.48,.84,radius);
+			color=mix(irisColor,vec3(.003,.009,.051),1.-smoothstep(.5,.61,radius));
+			color=mix(color,vec3(.003,.013,.069),smoothstep(.76,1.,length(local)));
+			// Corneal shell: secondary reflection opposite the key and a
+			// fine iris rim. The eyelid clips both reflections during a blink.
+			vec2 cornea = local + vec2(n.x,-n.y)*.125;
+			float window=exp(-pow(abs(cornea.x-.49+.23*cornea.y)*10.,2.)-
+				pow(abs(cornea.y+.26)*3.2,4.));
+			float crescent=exp(-pow(abs(length(cornea)-.88)*21.,2.))*
+				smoothstep(.13,.94,cornea.y);
+			color+=vec3(.22,.54,.72)*window*.65+vec3(.036,.21,.3)*crescent;
 			vec2 spot=(local-vec2(-.24,-.48)+gaze*.06)*vec2(1.,1.68);
-			color+=vec3(.16,.61,.8)*exp(-dot(spot,spot)*10.);
+			color+=vec3(.12,.46,.61)*exp(-dot(spot,spot)*9.);
 			color+=vec3(.8,1.,1.)*(1.-smoothstep(.065,.16,length(spot)));
 			color+=vec3(.22,.58,.9)*(1.-smoothstep(.035,.105,length(spot-vec2(.37,-.17))));
-			color+=vec3(.08,.32,.64)*pow(spec,46.)*.42;
+			color+=vec3(.11,.35,.65)*pow(spec,54.)*.51;
 			color+=vec3(.02,.11,.29)*rim*.21;
 			// Curved eyelids travel unequal distances and meet at a shallow arc.
 			float arc=.11-.21*(1.-local.x*local.x);
-			float upper=mix(-1.08,arc,lid);
-			float lower=mix(1.08,arc,lid);
+			float upper=mix(-1.08,arc,closed);
+			float lower=mix(1.08,arc,closed);
 			float edge=min(local.y-upper,lower-local.y);
 			float aa=max(.024,fwidth(edge)*.7);
 			vec3 eyelid=mix(vec3(.007,.135,.44),vec3(.008,.16,.45),.5+.42*local.y);
 			eyelid*=.89+.10*n.z+.15*(noise(xy*vec2(1.7,.31))-.5);
 			float featherEdge=1.-smoothstep(.8,1.,abs(local.x));
 			eyelid=mix(eyelid,vec3(.005,.024,.09),smoothstep(-.082-aa,-.018,edge)*featherEdge);
-			color=mix(eyelid,color,smoothstep(-aa,aa,edge)*(1.-smoothstep(.94,1.,lid)));
+			color=mix(eyelid,color,smoothstep(-aa,aa,edge)*(1.-smoothstep(.94,1.,closed)));
 		#endif
 		#ifdef BILL
 			float shadow=smoothstep(.055,.155,color.g);
 			color=mix(color,vec3(.026,.031,.11),shadow*.985);
-			color*=.84+.24*dot(n,light);
-			color+=vec3(.06,.075,.15)*pow(spec,28.);
+			float groove=noise(vec2(xy.x*.24 + xy.y*.18,xy.y*2.3-xy.x*.38));
+			color*=.72+.31*dot(n,light)+.12*(groove-.5);
+			color+=vec3(.055,.09,.18)*pow(spec,32.);
+			color+=vec3(.022,.046,.089)*pow(max(0.,dot(n,normalize(vec3(.7,.39,.58)))),10.);
 			float ridge=(xy.x-119.+.4*(xy.y-122.))/4.;
 			color+=.022*vec3(.82,1.,1.9)*exp(-ridge*ridge);
 			float fold=y-(148.+.043*(xy.x-130.)+.008*pow(abs(xy.x-136.),2.));
-			color*=1.-.34*exp(-fold*fold*.55)*smoothstep(104.,125.,xy.x);
+			color*=1.-.59*exp(-fold*fold*.67)*smoothstep(104.,125.,xy.x);
 			vec2 nostril=(xy-vec2(128.,134.))/vec2(2.55,1.56);
 			nostril.y-=.35*nostril.x;
 			color*=1.-.52*exp(-dot(nostril,nostril));
 		#endif
 		#ifdef STAR
 			float radial=length(xy-vec2(125.,91.3));
-			color=mix(vec3(.94,.46,.06),vec3(1.,.85,.4),n.z*(1.-smoothstep(1.,8.7,radial)));
-			color+=vec3(1.,.82,.4)*(.23*pow(spec,14.)+.07*dot(n,light));
-			color=mix(color,paint.rgb,.49);
+			float polish=smoothstep(-.28,.16,n.x+.46*n.y);
+			vec3 gold=mix(vec3(.58,.24,.027),vec3(1.,.74,.225),polish);
+			float facet=cos(5.*atan(xy.y-91.3,xy.x-125.)-.6);
+			color=gold*(.86+.16*facet)+vec3(.31,.25,.13)*(1.-smoothstep(.4,8.7,radial));
+			color+=vec3(1.,.92,.59)*(.55*pow(spec,18.)+.24*rim);
+			color=mix(color,paint.rgb,.24);
+			color+=shine*vec3(.72,.49,.24)*(.74+.26*facet);
 		#endif
 		gl_FragColor=vec4(color,1.);
 		#include <colorspace_fragment>
@@ -432,6 +493,9 @@ export async function robin(url: string, mobile: boolean) {
 	const group = new T.Group();
 	const pose = {
 		head: { value: new T.Matrix3() },
+		inertia: { value: new T.Vector2() },
+		wink: { value: 0 },
+		shine: { value: 0 },
 		breath: { value: 0 },
 		sway: { value: 0 },
 		lid: { value: 0 },
@@ -457,7 +521,9 @@ export async function robin(url: string, mobile: boolean) {
 	part(tuft(), "CREST");
 	part(eye(80.5, 109.7, 7.1, 16.1, 0.11), "EYE");
 	part(eye(189.5, 128.5, 10.6, 18, 0.3), "EYE");
-	part(foreheadStar(), "STAR");
+	const star = part(foreheadStar(), "STAR");
+	star.geometry.computeBoundingBox();
+	const landmark = star.geometry.boundingBox!.getCenter(new T.Vector3());
 	// Only allocate the high-resolution plumage when the portrait is opened.
 	function detail(expanded: boolean) {
 		if (expanded && badge.visible && !group.getObjectByName("FEATHERS")) {
@@ -473,6 +539,15 @@ export async function robin(url: string, mobile: boolean) {
 	return {
 		group,
 		pose,
+		starCenter(out: T.Vector3) {
+			out.copy(landmark);
+			out.x -= 4;
+			out.y += 6;
+			out.applyMatrix3(pose.head.value);
+			out.x += 4;
+			out.y += pose.breath.value - 6;
+			return group.localToWorld(out);
+		},
 		detail,
 		dispose() {
 			for (const mesh of group.children) {

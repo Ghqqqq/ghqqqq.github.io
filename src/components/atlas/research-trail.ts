@@ -2,6 +2,8 @@ import type * as Three from "three";
 import { fieldForPaper, fields, type Paper } from "./atlas-data";
 import { terrainFieldWeights } from "./field-lighting";
 import { orderTrailStops, routeTrailStops } from "./research-trail-path";
+import { coastline } from "./survey-base";
+import { surveyVertex } from "./uplift";
 
 /** One chronology, sampled against the same illustrative relief as the markers. */
 export function createResearchTrail(
@@ -11,6 +13,10 @@ export function createResearchTrail(
 	elevation: (x: number, z: number) => number,
 	quiet: Three.Vector3,
 	root: HTMLElement,
+	uplift: Three.Vector3,
+	contourMode: Three.IUniform<number>,
+	displayHeight: (x: number, z: number) => number,
+	weather: Three.Vector4,
 ) {
 	const ordered = orderTrailStops(
 		papers
@@ -55,14 +61,18 @@ export function createResearchTrail(
 	}
 	const curve = new DrapedPolyline();
 	curve.arcLengthDivisions = 2400;
-	const geometry = new THREE.TubeGeometry(curve, 1000, 0.042, 6, false);
+	const geometry = new THREE.TubeGeometry(curve, 1680, 0.046, 8, false);
 	const vertices = geometry.getAttribute("position");
 	const weights = new Float32Array(vertices.count * 3);
-	for (let i = 0; i < vertices.count; i++)
+	const bed = new Float32Array(vertices.count);
+	for (let i = 0; i < vertices.count; i++) {
+		bed[i] = elevation(vertices.getX(i), vertices.getZ(i));
 		weights.set(
 			terrainFieldWeights(vertices.getX(i), vertices.getZ(i), fields),
 			i * 3,
 		);
+	}
+	geometry.setAttribute("ground", new THREE.BufferAttribute(bed, 1));
 	geometry.setAttribute(
 		"fieldWeights",
 		new THREE.Float32BufferAttribute(weights, 3),
@@ -75,13 +85,22 @@ export function createResearchTrail(
 			quiet: { value: quiet },
 			until: { value: 1 },
 			color: { value: new THREE.Color(0xf5ff65) },
+			strokeExpand: { value: 0 },
+			datum: { value: coastline },
+			uplift: { value: uplift },
+			contourMode,
 		},
 		vertexShader: `
+			${surveyVertex}
+			attribute float ground;
+			uniform float strokeExpand;
 			attribute vec3 fieldWeights;
 			varying vec3 regionWeights; varying float pathPosition;
 			void main() {
 				regionWeights = fieldWeights; pathPosition = uv.x;
-				gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+				vec3 p = position + normal * strokeExpand;
+				p.y = surfaceHeight(ground, fieldWeights) + max(.03,p.y-ground);
+				gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 			}`,
 		fragmentShader: `
 			uniform float clock; uniform vec3 quiet;
@@ -99,8 +118,32 @@ export function createResearchTrail(
 	const group = new THREE.Group();
 	const path = new THREE.Mesh(geometry, material);
 	// The relief is transparent too; draw its ink after the terrain, retaining depth testing.
-	path.renderOrder = 2;
+	path.renderOrder = 5;
 	group.add(path);
+	const backing = new THREE.Mesh(
+		geometry,
+		new THREE.ShaderMaterial({
+			transparent: true,
+			depthWrite: false,
+			uniforms: {
+				...material.uniforms,
+				strokeExpand: { value: 0.036 },
+				weather: { value: weather },
+			},
+			vertexShader: material.vertexShader,
+			fragmentShader: `
+			uniform float until;
+			uniform vec4 weather;
+			varying float pathPosition;
+			void main(){
+				if(pathPosition>until)discard;
+				gl_FragColor=vec4(.009,.043,.19,weather.z*.55);
+				#include <colorspace_fragment>
+			}`,
+		}),
+	);
+	backing.renderOrder = 4;
+	group.add(backing);
 	const traveler = new THREE.Mesh(
 		new THREE.SphereGeometry(0.12, 16, 12),
 		new THREE.MeshBasicMaterial({ color: 0xf5ff65, fog: false }),
@@ -132,11 +175,18 @@ export function createResearchTrail(
 	});
 	let target = 1;
 	let exploring = false;
-	function change() {
+	function change(syncURL = false) {
 		if (!control || !count) return;
 		const index = control.valueAsNumber;
 		const stage = stages[index];
 		if (!stage) return;
+		if (syncURL) {
+			const url = new URL(location.href);
+			if (index === stages.length - 1) url.searchParams.delete("year");
+			else url.searchParams.set("year", String(stage.year));
+			if (url.href !== location.href)
+				history.replaceState(history.state, "", url);
+		}
 		target = stage.end;
 		const paper = papers.find((p) => p.id === stage.id)!;
 		endpoint.dataset.readPaper = stage.id;
@@ -158,6 +208,9 @@ export function createResearchTrail(
 			label.toggleAttribute("data-current", i === index);
 		});
 	}
+	const requested = new URLSearchParams(location.search).get("year");
+	const initial = stages.findIndex((stage) => String(stage.year) === requested);
+	if (control && initial >= 0) control.valueAsNumber = initial;
 	change();
 	return {
 		group,
@@ -176,6 +229,7 @@ export function createResearchTrail(
 		through: () => stages[control?.valueAsNumber ?? -1]?.year ?? Infinity,
 		update(time: number, visible: boolean, overview: boolean, blend: number) {
 			group.visible = visible;
+			backing.visible = weather.z > 0.01;
 			material.uniforms.clock.value = time;
 			const limit = overview ? target : 1;
 			const current = material.uniforms.until;
@@ -188,6 +242,8 @@ export function createResearchTrail(
 			const progress =
 				settling || limit < 1 ? current.value : (time * 0.035) % 1;
 			traveler.position.copy(curve.getPointAt(progress));
+			traveler.position.y =
+				displayHeight(traveler.position.x, traveler.position.z) + 0.11;
 			return settling;
 		},
 	};

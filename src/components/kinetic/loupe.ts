@@ -10,6 +10,7 @@ export function loupe(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
 	const size = new T.Vector2();
 	const film = new T.WebGLRenderTarget(1, 1, {
 		samples: 2,
+		depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
 		type: renderer.extensions.has("EXT_color_buffer_float")
 			? T.HalfFloatType
 			: T.UnsignedByteType,
@@ -18,7 +19,12 @@ export function loupe(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
 		transparent: true,
 		depthWrite: false,
 		depthTest: false,
-		uniforms: { sampleImage: { value: film.texture }, ink: { value: 1 } },
+		uniforms: {
+			sampleImage: { value: film.texture },
+			depth: { value: film.depthTexture },
+			planes: { value: new T.Vector2(camera.near, camera.far) },
+			ink: { value: 1 },
+		},
 		vertexShader: `
 			varying vec2 lens;
 			void main() {
@@ -28,17 +34,50 @@ export function loupe(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
 		`,
 		fragmentShader: `
 			uniform sampler2D sampleImage;
+			uniform sampler2D depth;
+			uniform vec2 planes;
 			uniform float ink;
 			varying vec2 lens;
+			float depthAt(vec2 at) {
+				return planes.x * planes.y / mix(planes.y,planes.x,texture2D(depth,at).x);
+			}
 			void main() {
 				float r = length(lens);
 				float aa = fwidth(r);
 				if (r > 1.) discard;
 				float phi = atan(lens.y,lens.x);
-				vec2 uv = .5 + .5 * lens * (0.967 + 0.038 * r * r);
+				vec2 uv = .5 + .5 * lens * (0.967 + 0.048 * r * r);
 				vec4 image = texture2D(sampleImage, uv);
+				float focusZ = depthAt(vec2(.5));
+				// If the optical axis falls through a gap, focus on the nearest rim.
+				if(focusZ > planes.y * .99) {
+					for(int i=0;i<8;i++){
+						float a = float(i)*2.39996;
+						focusZ = min(focusZ, depthAt(.5 + (.02+.014*float(i))*vec2(cos(a),sin(a))));
+					}
+				}
+				float blur = smoothstep(.32,2.6,abs(depthAt(uv) - focusZ)) *
+					(1. - step(planes.y * .99,focusZ));
+				vec2 split = .0034 * r * r * r * lens;
+				image.r = texture2D(sampleImage,uv+split).r;
+				image.b = texture2D(sampleImage,uv-split).b;
+				if (blur > .02 && image.a > .001) {
+					vec4 sum = image * 2.;
+					float weight = 2.;
+					for (int i=0; i<8; i++) {
+						float theta = float(i)*2.39996;
+						vec2 delta = vec2(cos(theta),sin(theta))*sqrt(float(i)+.5);
+						vec4 s = texture2D(sampleImage,uv + delta*blur*.0039);
+						sum += s*s.a;
+						weight += s.a;
+					}
+					image = sum/weight;
+				}
 				vec3 base = mix(vec3(.92,.932,.89), vec3(.004,.005,.007),ink);
 				vec3 col = image.rgb + base * (1. - image.a);
+				col *= 1. - .23 * smoothstep(.72,.95,r);
+				float flare = smoothstep(.64,.9,r)*pow(max(0.,dot(lens,vec2(-.536,.844))),9.);
+				col += vec3(.19,.24,.32)*flare;
 				float steel = .34 + .33 * cos(5.*phi - 1.45);
 				vec3 rim = vec3(.067,.075,.079) + steel * vec3(.94,.85,.78);
 				float face = smoothstep(.934-aa,.934+aa,r);
@@ -59,7 +98,8 @@ export function loupe(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
 	const viewport = new T.Vector4();
 	let diameter = 0;
 	const bounds = new T.Vector4();
-	const zoom = 2.85;
+	let zoom = 3.45;
+	let maximum = 3.45;
 	function render(
 		scene: T.Scene,
 		dark: boolean,
@@ -110,6 +150,15 @@ export function loupe(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
 	}
 	return {
 		focus,
+		magnification(value: number) {
+			maximum = zoom = value;
+		},
+		fit(projectedDiameter: number) {
+			zoom = Math.min(
+				maximum,
+				(0.793 * diameter) / Math.max(1, projectedDiameter),
+			);
+		},
 		render,
 		size(
 			width: number,

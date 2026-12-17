@@ -169,84 +169,6 @@ summary:hover {
 	font-weight: 510;
 	font-size: 17px;
 }
-.robin-logo {
-	position: relative;
-	width: 44px;
-	height: 44px;
-	border-radius: 50%;
-	overflow: hidden;
-}
-.robin-logo img,
-.robin-stage img {
-	width: 100%;
-	height: auto;
-	display: block;
-	border-radius: 50%;
-}
-.robin-logo canvas,
-.robin-stage canvas {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	pointer-events: none;
-}
-.robin-logo:has(canvas[data-painted]) img,
-.robin-stage:has(canvas[data-painted]) img {
-	opacity: 0;
-}
-html:has(#robin-view[open]) {
-	overflow: hidden;
-}
-#robin-view {
-	background: transparent;
-	color: var(--ink);
-	padding: 0;
-	max-width: none;
-	max-height: none;
-	border: 0;
-	overflow: visible;
-}
-#robin-view::backdrop {
-	background: color-mix(in srgb, var(--paper) 94%, transparent);
-	backdrop-filter: blur(14px);
-}
-.robin-sheet {
-	width: min(89vw, calc(100dvh - 138px), 680px);
-	position: relative;
-}
-.robin-stage {
-	position: relative;
-	touch-action: none;
-	cursor: grab;
-	user-select: none;
-	aspect-ratio: 1;
-}
-.robin-stage:active {
-	cursor: grabbing;
-}
-.robin-stage img {
-	pointer-events: none;
-}
-.robin-credit {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	border-top: 1px solid var(--rule);
-	padding-top: 18px;
-}
-.robin-credit h2 {
-	font-size: 40px;
-}
-[data-close-robin] {
-	position: absolute;
-	right: 0;
-	top: -24px;
-	z-index: 1;
-	width: 44px;
-	height: 44px;
-	font-size: 24px;
-}
 .top nav {
 	gap: 34px;
 }
@@ -443,6 +365,15 @@ main:has(.plate-dock) {
 .callouts a.active {
 	border-bottom-color: color-mix(in srgb, currentColor 55%, transparent);
 }
+.callouts [data-connection] {
+	position: absolute;
+	right: 0;
+	top: 100%;
+	font: inherit;
+	color: var(--ink);
+	text-transform: none;
+	white-space: nowrap;
+}
 .callouts a:nth-child(1) {
 	bottom: 85%;
 }
@@ -535,6 +466,21 @@ main:has(.plate-dock) {
 .location {
 	color: var(--dim);
 	margin-bottom: 34px;
+}
+[data-watch] {
+	font: inherit;
+	padding: 10px 5px;
+	margin: -10px -5px;
+	font-variant-numeric: tabular-nums;
+}
+[data-watch]:disabled {
+	cursor: default;
+	color: inherit;
+}
+[data-watch]:enabled time {
+	text-decoration: underline;
+	text-decoration-color: var(--rule);
+	text-underline-offset: 4px;
 }
 .location > span {
 	width: 7px;
@@ -717,6 +663,27 @@ small {
 .paper svg {
 	margin-top: 4px;
 }
+[data-trace-paper] {
+	display: flex;
+	gap: 10px;
+	margin: -10px 0 12px 46px;
+	min-height: 38px;
+	font:
+		13px / 1.45 Geist,
+		Arial,
+		sans-serif;
+	color: var(--dim);
+}
+[data-trace-paper] svg {
+	color: var(--red);
+	font-size: 18px;
+}
+[data-trace-paper] span:last-child {
+	font: 12px var(--font-mono);
+}
+.figure [data-figure][data-lineage] {
+	color: var(--red);
+}
 .archive {
 	margin-top: 30px;
 	width: fit-content;
@@ -842,16 +809,6 @@ html[data-paused] .ms-line {
 }
 .record {
 	font-size: 19px;
-}
-.snake-trigger {
-	vertical-align: middle;
-	--primary: var(--red);
-}
-.snake-trigger .snake-trigger-dot {
-	background: var(--red);
-}
-.snake-board-wrap.open {
-	margin-bottom: 2rem;
 }
 footer {
 	position: relative;
@@ -997,10 +954,6 @@ footer {
 	.brand {
 		font-size: 16px;
 		gap: 8px;
-	}
-	.robin-logo {
-		width: 36px;
-		height: 36px;
 	}
 	.top nav svg {
 		display: none;
@@ -1227,6 +1180,9 @@ footer {
 	}
 	.paper {
 		gap: 12px;
+	}
+	[data-trace-paper] {
+		margin-left: 39px;
 	}
 }
 @media (max-width: 359px) {

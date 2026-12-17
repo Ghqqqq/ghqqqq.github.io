@@ -1,3 +1,5 @@
+import { type BridgeFrame, bridgeEvent } from "../edition-bridge";
+import { renderQuality } from "../render-quality";
 import { createRenderer } from "../renderer";
 import {
 	type FieldId,
@@ -8,12 +10,16 @@ import {
 	type Phase,
 	type SurfaceMode,
 } from "./atlas-data";
+import { cloudBanks, weatherLight } from "./clouds";
 import { fieldQuietWeights, terrainFieldWeights } from "./field-lighting";
 import { layoutFieldTags } from "./field-tags";
 import { createLeaderLayer } from "./leader-layer";
+import { precipitation } from "./precipitation";
+import { loadRelief, surfaceHeight } from "./relief";
 import { canExploreScene, needsAmbientFrames } from "./render-policy";
 import { createResearchTrail } from "./research-trail";
 import { beginScanPulse, type ScanPulse, sampleScanPulse } from "./scan-pulse";
+import { spindrift } from "./spindrift";
 import {
 	beginSurfaceReveal,
 	type SurfaceReveal,
@@ -22,6 +28,14 @@ import {
 import { coastline, createSurveyBase } from "./survey-base";
 import { terrainElevation } from "./terrain";
 import { bakeTerrainLighting } from "./terrain-lighting";
+import {
+	fieldGrowth,
+	horizonMap,
+	horizonSample,
+	surveyHeight,
+	surveyVertex,
+} from "./uplift";
+import { resolveWeather, type Weather, weatherSystem } from "./weather";
 
 export type WorldState = {
 	phase: Phase;
@@ -33,6 +47,7 @@ export type WorldState = {
 	previewPaper: string | null;
 	lineageFocus: string | null;
 	surface: SurfaceMode;
+	weather: Weather;
 };
 export type AtlasView = {
 	phase: Phase;
@@ -59,8 +74,6 @@ export type AtlasWorld = {
 	dispose: () => void;
 };
 
-const elevation = (x: number, z: number) => terrainElevation(x, z, fields);
-
 export async function createAtlasWorld(
 	root: HTMLElement,
 	papers: Paper[],
@@ -71,16 +84,18 @@ export async function createAtlasWorld(
 	const openingScan =
 		document.documentElement.hasAttribute("data-atlas-intro") &&
 		!reduced.matches;
-	const THREE = await import("three");
+	const detail = innerWidth < 700 ? 430 : 670;
+	const [THREE, relief] = await Promise.all([
+		import("three"),
+		loadRelief(detail).catch(() => null),
+	]);
 	const device = createRenderer(THREE.WebGLRenderer, false);
 	if (!device) {
 		root.dataset.sceneReady = "fallback";
 		return null;
 	}
 	const renderer = device;
-	renderer.setPixelRatio(
-		Math.min(devicePixelRatio, innerWidth < 700 ? 1.35 : 1.65),
-	);
+	const quality = renderQuality();
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	host.append(renderer.domElement);
 	renderer.domElement.setAttribute("aria-hidden", "true");
@@ -94,7 +109,7 @@ export async function createAtlasWorld(
 		0.1,
 		140,
 	);
-	const segments = innerWidth < 700 ? 206 : 344;
+	const segments = relief ? detail : innerWidth < 700 ? 206 : 344;
 	const depthSegments = Math.round((segments * 28) / 34);
 	const terrainGeometry = new THREE.PlaneGeometry(
 		34,
@@ -104,26 +119,65 @@ export async function createAtlasWorld(
 	);
 	terrainGeometry.rotateX(-Math.PI / 2);
 	const positions = terrainGeometry.getAttribute("position");
-	const heights = new Float32Array(positions.count);
+	const heights = relief?.heights ?? new Float32Array(positions.count);
 	const regionWeights = new Float32Array(positions.count * 3);
 	for (let i = 0; i < positions.count; i++) {
-		heights[i] = elevation(positions.getX(i), positions.getZ(i));
+		if (!relief)
+			heights[i] = terrainElevation(
+				positions.getX(i),
+				positions.getZ(i),
+				fields,
+			);
 		positions.setY(i, heights[i]);
+		if (heights[i] < coastline - 0.18) continue;
 		regionWeights.set(
 			terrainFieldWeights(positions.getX(i), positions.getZ(i), fields),
 			i * 3,
 		);
 	}
+	const elevation = surfaceHeight(heights, segments + 1);
+	const indices = terrainGeometry.getIndex()!;
+	let visible = 0;
+	for (let cursor = 0; cursor < indices.count; cursor += 3) {
+		const a = indices.getX(cursor),
+			b = indices.getX(cursor + 1),
+			c = indices.getX(cursor + 2);
+		if (Math.max(heights[a], heights[b], heights[c]) < coastline) continue;
+		indices.setX(visible++, a);
+		indices.setX(visible++, b);
+		indices.setX(visible++, c);
+	}
+	terrainGeometry.setIndex(
+		new THREE.BufferAttribute(indices.array.slice(0, visible), 1),
+	);
+	terrainGeometry.setAttribute(
+		"runoff",
+		new THREE.Uint8BufferAttribute(
+			relief?.drainage ?? new Uint8Array(positions.count),
+			1,
+			true,
+		),
+	);
 	terrainGeometry.setAttribute(
 		"fieldWeights",
 		new THREE.Float32BufferAttribute(regionWeights, 3),
 	);
 	const fieldQuiet = new THREE.Vector3();
 	const targetFieldQuiet = new THREE.Vector3();
+	const uplift = new THREE.Vector3(1, 1, 1);
+	const targetLift = uplift.clone();
+	const horizon = new THREE.DataTexture(
+		horizonMap(heights, regionWeights),
+		segments + 1,
+		depthSegments + 1,
+	);
+	horizon.minFilter = horizon.magFilter = THREE.LinearFilter;
+	horizon.needsUpdate = true;
 	terrainGeometry.setAttribute(
 		"terrainLight",
 		new THREE.Float32BufferAttribute(
-			bakeTerrainLighting(heights, segments + 1, depthSegments + 1, 34, 28),
+			relief?.lighting ??
+				bakeTerrainLighting(heights, segments + 1, depthSegments + 1, 34, 28),
 			2,
 		),
 	);
@@ -146,11 +200,22 @@ export async function createAtlasWorld(
 		"terrainRidge",
 		new THREE.Float32BufferAttribute(ridge, 1),
 	);
+	const sky = resolveWeather(
+		new URLSearchParams(location.search).get("weather"),
+	);
+	const atmosphere = weatherSystem(sky);
+	const weather = new THREE.Vector4();
+	const weatherBounds = new THREE.Vector2();
 	const terrainMaterial = new THREE.ShaderMaterial({
 		transparent: true,
 		depthWrite: true,
 		uniforms: {
 			datum: { value: coastline },
+			uplift: { value: uplift },
+			horizon: { value: horizon },
+			weather: { value: weather },
+			weatherBounds: { value: weatherBounds },
+			banks: { value: [] as InstanceType<typeof THREE.Vector4>[] },
 			base: { value: new THREE.Color(0x307cd4) },
 			valley: { value: new THREE.Color(0x051452) },
 			summit: { value: new THREE.Color(0xf3ffff) },
@@ -168,6 +233,8 @@ export async function createAtlasWorld(
 			scanEdge: { value: 0 },
 		},
 		vertexShader: `
+			${surveyVertex}
+			attribute float runoff; varying float channel;
 			attribute vec3 fieldWeights; varying vec3 regionWeights;
 			attribute vec2 terrainLight; varying vec2 bakedLight;
 			attribute float terrainRidge; varying float ridgeWeight;
@@ -175,70 +242,126 @@ export async function createAtlasWorld(
 			varying float distanceToCamera;
 			void main() {
 				regionWeights = fieldWeights;
+				channel = runoff;
 				bakedLight = terrainLight;
 				ridgeWeight = terrainRidge;
-				terrainNormal = normalize(mat3(modelMatrix) * normal);
-				terrainPosition = (modelMatrix * vec4(position, 1.0)).xyz;
-				vec4 v = modelViewMatrix * vec4(position, 1.0);
+				vec3 ground = position;
+				ground.y = surfaceHeight(ground.y,fieldWeights);
+				vec3 scaled = vec3(normal.xz * dot(uplift,fieldWeights), normal.y).xzy;
+				terrainNormal = normalize(mat3(modelMatrix) * scaled);
+				terrainPosition = (modelMatrix * vec4(ground, 1.0)).xyz;
+				vec4 v = modelViewMatrix * vec4(ground, 1.0);
 				distanceToCamera = -v.z;
 				gl_Position = projectionMatrix * v;
 			}`,
 		fragmentShader: `
+			${horizonSample}
+			${weatherLight}
+			varying float channel;
 			varying vec3 regionWeights; uniform vec3 fieldQuiet;
 			varying vec2 bakedLight;
 			varying float ridgeWeight;
-			uniform vec3 base; uniform vec3 valley; uniform vec3 summit; uniform float datum;
+			uniform vec3 base; uniform vec3 valley; uniform vec3 summit;
 			uniform vec3 fogColor; uniform float strength; uniform float clock;
 			uniform vec2 focus; uniform float focusStrength;
 			uniform float contourMode; uniform vec2 surfacePointer;
 			uniform vec2 scanCenter; uniform float scanRadius; uniform float scanConceal; uniform float scanEdge;
 			varying vec3 terrainNormal; varying vec3 terrainPosition;
 			varying float distanceToCamera;
+			float grit(vec2 cell) {
+				vec3 q = fract(cell.xyx * vec3(.1031,.11369,.13787));
+				q += dot(q,q.yzx + 19.19);
+				return fract((q.x+q.y)*q.z);
+			}
+			float drift(vec2 p) {
+				vec2 cell = floor(p);
+				vec2 f = smoothstep(0.,1.,fract(p));
+				return mix(mix(grit(cell),grit(cell+vec2(1,0)),f.x),
+					mix(grit(cell+vec2(0,1)),grit(cell+1.),f.x),f.y);
+			}
 			float contour(float height, float interval) {
 				float level = height / interval;
 				float distance = abs(fract(level + 0.5) - 0.5);
 				float width = max(fwidth(level), 0.001);
 				return (1.0 - smoothstep(0.2, 1.0, distance / width)) * min(1.0, 0.13 / width);
 			}
+			float sunlight(vec3 at, vec3 sun) {
+				float reach = 0.14;
+				float obstruction = 0.;
+				for(int i=0;i<10;i++) {
+					vec3 ray = at + reach*sun;
+					float block = heightAt(ray.xz) - ray.y - .055;
+					obstruction = max(obstruction, smoothstep(0.,.16+reach*.083,block));
+					reach *= 1.54;
+				}
+				return 1. - .64*obstruction;
+			}
 			void main() {
 				if (terrainPosition.y < datum) discard;
 				float quiet = smoothstep(0.08, 0.92, dot(regionWeights, fieldQuiet));
 				float lineClarity = mix(1.0, 0.36, quiet);
 				vec3 face = normalize(cross(dFdx(terrainPosition), dFdy(terrainPosition)));
-				vec3 n = normalize(mix(terrainNormal, face, .38));
+				float slicing = 4.0 * contourMode * (1.0 - contourMode);
+				vec3 n = normalize(mix(terrainNormal, face, .135+.69*slicing));
 				vec3 viewDirection = normalize(cameraPosition - terrainPosition);
-				vec3 lightDirection = normalize(vec3(-0.65 + sin(clock * 0.12) * 0.18 + surfacePointer.x, 0.9, 0.6 + surfacePointer.y));
+				vec3 lightDirection = normalize(vec3(-0.65 + sin(clock * 0.1) * 0.26 + surfacePointer.x, 0.83, 0.6 + surfacePointer.y));
 				float diffuse = max(0.0, dot(n, lightDirection));
 				float halfLight = max(0.0, dot(n, normalize(lightDirection + viewDirection)));
 				float localFocus = exp(-dot(terrainPosition.xz - focus, terrainPosition.xz - focus) / 14.);
 				float hRock = terrainPosition.y;
 				float slope = max(0., n.y);
-				float snow = smoothstep(2.1, 3.95, hRock + slope * 1.05 + .48 * ridgeWeight);
-				snow *= .26 + .74 * smoothstep(.1,.82,slope);
-				float shadow = (.28+.72*bakedLight.y) * (.32+.68*bakedLight.x);
-				float rim = pow(1.-max(0.,dot(viewDirection,n)),3.);
-				vec3 basalt = mix(valley,base,smoothstep(.33,2.45,hRock));
-				vec3 ice = mix(vec3(.086,.35,.8),summit, smoothstep(.0,.94,snow));
+				vec2 ground = terrainPosition.xz;
+				float driftField = drift(ground * 2.15);
+				float snowLine = hRock + .86*slope + .2*ridgeWeight + .45*(driftField-.5)
+					+ .27*n.x + .35*(1.-bakedLight.y);
+				snowLine += weather.z * (.22 + .81*slope + .19*driftField) - .21*weather.y;
+				float snow = smoothstep(2.18,3.44,snowLine) * (.17+.83*smoothstep(.15,.81,slope));
+				float shadow = mix(sunlight(terrainPosition,lightDirection),bakedLight.y,.16) * (.22+.78*bakedLight.x);
+				shadow *= canopy(terrainPosition,lightDirection) * (1.-.21*weather.y);
+				float rim = pow(1.-clamp(dot(viewDirection,n),0.,1.),3.);
+				float runoff = smoothstep(.1,.75,channel);
+				float bedding = hRock*24.+ground.x*1.72+driftField*3.;
+				float strata = cos(bedding)*.075*(1.-smoothstep(.9,2.7,fwidth(bedding)));
+				vec3 basalt = mix(valley,base,smoothstep(.35,2.97,hRock));
+				basalt *= 1. + strata - runoff*.28;
+				vec3 ice = mix(vec3(.075,.38,.88),summit, smoothstep(.04,.98,snow));
+				float crack = hRock*7.+ground.y*1.21+ground.x*.92+drift(ground*3.)*1.67;
+				float fracture = contour(crack,3.6)*(.35+.65*runoff);
+				ice *= 1. - vec3(.74,.46,.22)*fracture;
 				vec3 color = mix(basalt,ice,snow);
-				color *= (.14 + 1.32 * diffuse) * shadow;
-				color += vec3(.005,.016,.11) * (.5 + .5*bakedLight.x);
-				color += vec3(.02,.12,.27) * (.12 + .74*ridgeWeight) * (.36+.64*diffuse);
-				color += summit * (pow(halfLight,48.)*.42 + .27*rim) * shadow;
-				color += vec3(.12,.45,.65) * ridgeWeight * pow(1.-slope,2.) * .35;
-				float lines = max(contour(hRock, .16)*.135, contour(hRock, .8)*.46);
+				color *= (.105 + 1.23 * diffuse) * shadow;
+				color += vec3(.005,.015,.089) * (.52 + .48*bakedLight.x);
+				color += vec3(.018,.108,.26) * (.12 + .62*ridgeWeight) * (.19+.81*diffuse);
+				float crystal = pow(halfLight,96.) * (.085 + .54*snow);
+				color += summit * (crystal + (.085 + .23*snow)*rim) * shadow;
+				// Thin, blue light through the leeward ice, with a hint of moving
+				// valley mist shaded by the precomputed mountain horizons.
+				color += vec3(.063,.32,.48) * max(0.,1.-slope) * snow * (.25+.75*ridgeWeight);
+				float mist = exp(-pow(abs(hRock-1.29)*1.78,2.)) * (1.-bakedLight.x)
+					* drift(ground*.59 + vec2(clock*.034,clock*.012));
+				color = mix(color, vec3(.32,.59,.98), .56*mist);
+				if(weather.y>.001) {
+					float wet = weather.y * (1.-.63*snow);
+					float gleam = pow(halfLight,45.) * (.3+.7*slope);
+					float rivulet = runoff * (.54+.46*sin(hRock*22.+clock*6.+driftField*6.));
+					color = color*(1.-wet*.26) + wet*(vec3(.38,.72,1.)*gleam
+						+ vec3(.034,.26,.52)*rivulet + vec3(.006,.02,.066)*slope);
+				}
+				color = mix(color, color*vec3(.76,.86,.96)+vec3(.052,.096,.147),weather.z*snow);
+				float lines = max(contour(hRock, .16)*.103, contour(hRock, .8)*.41);
 				color = mix(color, vec3(.47,.86,.99), lines * lineClarity * (1.-.72*snow));
 				color += vec3(.19,.46,.69)*localFocus*focusStrength;
 				color = mix(color, vec3(.06,.29,.74), contour(hRock - datum, .13)*.28 * (1.-smoothstep(.32,.85,hRock)));
-				vec3 technical = mix(valley, vec3(.045,.19,.61),smoothstep(.2,4.2,hRock)) * (.58 + .58 * diffuse) * (.7+.3*shadow);
-				float ink = max(contour(terrainPosition.y, 0.14) * 0.44, contour(terrainPosition.y, 0.7) * 0.82);
-				technical = mix(technical, vec3(0.66, 0.84, 0.99), ink * lineClarity);
+				vec3 technical = mix(valley, vec3(.019,.131,.48),smoothstep(.2,4.2,hRock)) * (.54 + .52 * diffuse) * (.68+.32*shadow);
+				float ink = max(contour(hRock-datum, .14) * .61, contour(hRock-datum, .7));
+				technical = mix(technical, vec3(0.64, 0.91, 1.), ink * lineClarity);
 				float h = smoothstep(0.0, 6.0, terrainPosition.y);
 				float front = mix(-0.16, 1.16, contourMode);
 				float developed = 1.0 - smoothstep(front - 0.12, front + 0.12, h);
-				float traveling = 4.0 * contourMode * (1.0 - contourMode);
-				float edge = exp(-pow((h - front) / 0.045, 2.0)) * traveling;
+				float edge = exp(-pow(abs(h - front) / 0.045, 2.0)) * slicing;
 				color = mix(color, technical, developed);
-				color += summit * edge * 0.075;
+				float seam = contour((hRock-datum)/1.14, .42);
+				color += summit * (edge * .29 + seam * slicing * .47);
 				float scanDistance = length(terrainPosition.xz - scanCenter);
 				color = mix(color, technical, scanConceal * smoothstep(scanRadius - 0.9, scanRadius + 0.1, scanDistance));
 				float scanFront = scanEdge * exp(-pow((scanDistance - scanRadius) / 0.32, 2.0));
@@ -252,6 +375,25 @@ export async function createAtlasWorld(
 	});
 	const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
 	scene.add(terrain);
+	const clouds = cloudBanks(THREE, terrainMaterial.uniforms, innerWidth < 700);
+	terrainMaterial.uniforms.banks.value = clouds.centers;
+	const showers = precipitation(
+		THREE,
+		terrainMaterial.uniforms,
+		innerWidth < 700,
+	);
+	scene.add(clouds.mesh, showers.mesh);
+	const mist = spindrift(THREE, terrainMaterial.uniforms, innerWidth < 700);
+	scene.add(mist.cloud);
+	function displayHeight(x: number, z: number) {
+		const [a, b, c] = terrainFieldWeights(x, z, fields);
+		return surveyHeight(
+			elevation(x, z),
+			coastline,
+			uplift.x * a + uplift.y * b + uplift.z * c,
+			terrainMaterial.uniforms.contourMode.value,
+		);
+	}
 
 	const surveyBase = createSurveyBase(
 		THREE,
@@ -289,6 +431,9 @@ export async function createAtlasWorld(
 	});
 	const origin = new THREE.Vector3(0, elevation(0, 7) + 0.06, 7);
 	const selected = papers.filter((paper) => paper.selected);
+	const publicationYears = fields.map((field) =>
+		selected.filter((p) => fieldForPaper(p) === field.id).map((p) => p.year),
+	);
 	const paperPositions = new Map<string, InstanceType<typeof THREE.Vector3>>();
 	const paperMarkers = new Map<string, InstanceType<typeof THREE.Mesh>>();
 	for (const field of fields) {
@@ -316,6 +461,10 @@ export async function createAtlasWorld(
 		elevation,
 		fieldQuiet,
 		root,
+		uplift,
+		terrainMaterial.uniforms.contourMode,
+		displayHeight,
+		weather,
 	);
 	if (trail) scene.add(trail.group);
 	// Unselected papers are revealed only while reading; unclassified work stays near the origin.
@@ -381,6 +530,9 @@ export async function createAtlasWorld(
 	const fieldLabels = Array.from(
 		root.querySelectorAll<HTMLButtonElement>("[data-field-pin]"),
 	);
+	const counts = fieldLabels.map(
+		(label) => label.querySelector<HTMLElement>(".field-pin-count")!,
+	);
 	const paperLabels = Array.from(
 		root.querySelectorAll<HTMLButtonElement>("[data-paper-pin]"),
 	);
@@ -410,6 +562,7 @@ export async function createAtlasWorld(
 		previewPaper: null,
 		lineageFocus: null,
 		surface: "relief",
+		weather: sky,
 	};
 	let surfaceReveal: SurfaceReveal | null = null;
 	function settleSurface() {
@@ -466,7 +619,10 @@ export async function createAtlasWorld(
 	};
 	let surveyMove: { start: Pose; started: number } | null = null;
 	const planView = () => state.phase === "research" && !state.reading;
-	const sceneVisible = () => isCobaltPhase(state.phase);
+	const portrait = document.querySelector<HTMLDialogElement>("#robin-view");
+	const game = document.querySelector<HTMLDialogElement>("#snake-board-wrap");
+	const sceneVisible = () =>
+		isCobaltPhase(state.phase) && !portrait?.open && !game?.open;
 	const readerDirection = new THREE.Vector3(8, 7.5, 14).normalize();
 	let flight: {
 		edge: (typeof lineages)[number];
@@ -497,6 +653,11 @@ export async function createAtlasWorld(
 		const box = sceneFrames[state.phase]?.getBoundingClientRect();
 		return box && box.width > 0 && box.height > 0 ? box : undefined;
 	}
+	// Tall plates can show more of the ridges from above without clipping the dial.
+	function overviewLift(box = sceneBox()) {
+		if (!box || state.phase !== "overview" || innerWidth <= 860) return 0;
+		return THREE.MathUtils.smoothstep(box.height / box.width, 0.72, 1.06);
+	}
 	// Tie the projections to the document's plate, including while scrolling.
 	function framing(box: DOMRect) {
 		const small = innerWidth <= 860;
@@ -515,7 +676,8 @@ export async function createAtlasWorld(
 	function composeCamera(pose: Pose, readingId = state.reading) {
 		if (state.phase !== "overview" && state.phase !== "research") return;
 		const box = sceneBox();
-		if (!box || !sceneVisible()) return;
+		// Layout must stay current even while the portrait suspends the renderer.
+		if (!box) return;
 		const reader = document.querySelector<HTMLElement>("[data-atlas-reader]");
 		const readingWidth =
 			innerWidth - (reader?.offsetWidth ?? Math.min(760, innerWidth * 0.57));
@@ -531,7 +693,9 @@ export async function createAtlasWorld(
 			.normalize();
 		const up = new THREE.Vector3().crossVectors(direction, right).normalize();
 		const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-		const tanX = ((tan * Math.max(200, width)) / innerHeight) * 0.9;
+		const tanX =
+			((tan * Math.max(200, width)) / innerHeight) *
+			(0.9 + 0.08 * overviewLift(box));
 		const tanY =
 			((tan * Math.max(172, height)) / innerHeight) *
 			(planView() ? 1.02 : 0.97);
@@ -603,7 +767,7 @@ export async function createAtlasWorld(
 		const field = fields.find((f) => f.id === state.field);
 		const mobile = innerWidth <= 860;
 		if (state.phase === "overview") {
-			targetEye.set(9, 12.2, 25);
+			targetEye.set(9, 12.2 + 6.4 * overviewLift(), 25);
 			targetLook.set(0, 1.15, -0.9);
 			targetOffsetX = -0.21;
 			targetOffsetY = 0.02;
@@ -668,7 +832,28 @@ export async function createAtlasWorld(
 	// the chapter cut overlay can wipe the outgoing surface away cleanly.
 	let cobaltShown = true;
 	let snapBackground = false;
+	let lastYear: number | undefined;
+	function updateYear() {
+		const through =
+			state.phase === "overview" && !state.reading
+				? (trail?.through() ?? Infinity)
+				: Infinity;
+		if (lastYear === through) return;
+		lastYear = through;
+		publicationYears.forEach((years, i) => {
+			const { count, lift } = fieldGrowth(years, through);
+			targetLift.setComponent(i, lift);
+			const label = counts[i];
+			if (label) {
+				label.textContent =
+					count + (count === 1 ? " selected work" : " selected works");
+			}
+		});
+		if (!hasRendered || state.reading || state.phase !== "overview")
+			uplift.copy(targetLift);
+	}
 	function appearance() {
+		updateYear();
 		const blue = isCobaltPhase(state.phase);
 		if (blue !== cobaltShown) {
 			cobaltShown = blue;
@@ -763,7 +948,7 @@ export async function createAtlasWorld(
 			const field = fields.find((f) => f.id === label.dataset.fieldPin)!;
 			const point = new THREE.Vector3(
 				field.x,
-				elevation(field.x, field.z) + 0.1,
+				displayHeight(field.x, field.z) + 0.1,
 				field.z,
 			).project(camera);
 			const x = (point.x * 0.5 + 0.5) * innerWidth;
@@ -954,8 +1139,27 @@ export async function createAtlasWorld(
 	}
 	let lastInspection = 0;
 	let hasRendered = false;
+	let sizeChanged = true;
 	let nextFrameAt = 0;
 	let renderCount = 0;
+	let bridge = 0;
+	const peaks = fields.map(
+		(f) => new THREE.Vector3(f.x, elevation(f.x, f.z), f.z),
+	);
+	const projected = new THREE.Vector3();
+	listen(window, bridgeEvent, (event) => {
+		const frame = (event as CustomEvent<BridgeFrame>).detail;
+		bridge = frame.amount;
+		for (const peak of peaks) {
+			peak.y = displayHeight(peak.x, peak.z);
+			projected.copy(peak).applyMatrix4(terrain.matrixWorld).project(camera);
+			frame.pins.push({
+				x: ((projected.x + 1) * innerWidth) / 2,
+				y: ((1 - projected.y) * innerHeight) / 2,
+			});
+		}
+		invalidate();
+	});
 	const inspect = new URLSearchParams(location.search).has("inspect");
 	function frame(now: number) {
 		if (disposed || contextLost) return;
@@ -968,6 +1172,10 @@ export async function createAtlasWorld(
 		const dt = Math.max(0, Math.min((now - last) / 1000 || 1 / 60, 0.05));
 		last = now;
 		const ambientMotion = needsAmbientFrames(state, paused);
+		const growing = uplift.distanceToSquared(targetLift) > 0.000002;
+		if (growing && !paused && !reduced.matches)
+			uplift.lerp(targetLift, 1 - Math.exp(-dt * 5.6));
+		else uplift.copy(targetLift);
 		if (surfaceReveal) {
 			const sample = sampleSurfaceReveal(surfaceReveal, now);
 			terrainMaterial.uniforms.contourMode.value = sample.value;
@@ -982,15 +1190,26 @@ export async function createAtlasWorld(
 			}
 		}
 		const blend =
-			!hasRendered || reduced.matches || paused ? 1 : 1 - Math.exp(-dt * 4.2);
+			!hasRendered || sizeChanged || reduced.matches || paused
+				? 1
+				: 1 - Math.exp(-dt * 4.2);
 		const inputBlend =
-			!hasRendered || reduced.matches ? 1 : 1 - Math.exp(-dt * 11);
+			!hasRendered || reduced.matches || paused ? 1 : 1 - Math.exp(-dt * 11);
 		fieldQuiet.lerp(
 			targetFieldQuiet,
 			!hasRendered || paused || reduced.matches ? 1 : inputBlend,
 		);
-		const pointerX = ambientMotion && !planView() ? pointer.x : 0;
-		const pointerY = ambientMotion && !planView() ? pointer.y : 0;
+		const rest = paused && state.phase === "overview" && !state.reading;
+		const pointerX = rest
+			? easedPointer.x
+			: ambientMotion && !planView()
+				? pointer.x
+				: 0;
+		const pointerY = rest
+			? easedPointer.y
+			: ambientMotion && !planView()
+				? pointer.y
+				: 0;
 		drag = THREE.MathUtils.lerp(drag, targetDrag, inputBlend);
 		easedPointer.x = THREE.MathUtils.lerp(easedPointer.x, pointerX, inputBlend);
 		easedPointer.y = THREE.MathUtils.lerp(easedPointer.y, pointerY, inputBlend);
@@ -1104,6 +1323,20 @@ export async function createAtlasWorld(
 			blend,
 		);
 		terrainMaterial.uniforms.clock.value = time;
+		const reliefVisibility =
+			(1 - terrainMaterial.uniforms.contourMode.value) *
+			(1 - bridge) *
+			(state.reading || state.index ? 0 : 1);
+		const skyVisibility = state.phase === "overview" ? reliefVisibility : 0;
+		const conditions = atmosphere.update(
+			state.weather,
+			ambientMotion && skyVisibility > 0.01 ? dt : 0,
+			!hasRendered || paused || !skyVisibility,
+		);
+		weather.fromArray(conditions).multiplyScalar(skyVisibility);
+		if (root.dataset.sky !== atmosphere.sky) root.dataset.sky = atmosphere.sky;
+		mist.update(reliefVisibility, weather.w, weather.y, weather.z);
+		clouds.update(time, weather.x, weather.y);
 		terrainMaterial.uniforms.surfacePointer.value.set(
 			easedPointer.x * 0.75,
 			easedPointer.y * 0.7,
@@ -1123,6 +1356,9 @@ export async function createAtlasWorld(
 		);
 		let markersSettling = false;
 		for (const [id, marker] of paperMarkers) {
+			if (marker.visible)
+				marker.position.y =
+					displayHeight(marker.position.x, marker.position.z) + 0.09;
 			const edge =
 				flight?.edge ?? lineages.find((e) => e.to === state.lineageFocus);
 			const size =
@@ -1139,9 +1375,55 @@ export async function createAtlasWorld(
 			);
 			markersSettling ||= Math.abs(marker.scale.x - size) > 0.003;
 		}
+		const interacting = !!(
+			dragging ||
+			flight ||
+			surveyMove ||
+			surfaceReveal ||
+			scan
+		);
+		const ratio = quality.sample(
+			now,
+			interacting,
+			!interacting && !ambientMotion,
+		);
+		// Resizing clears WebGL's buffer. Commit it in the same frame as the draw.
+		if (sizeChanged || renderer.getPixelRatio() !== ratio) {
+			renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+			sizeChanged = false;
+		}
+		scene.scale.y = 1 - 0.83 * bridge;
+		scene.position.y = -1.2 * (1 - scene.scale.y);
+		if (skyVisibility > 0) {
+			// Fade the weather before the moving annotation baselines.
+			camera.updateMatrixWorld();
+			const box = sceneFrames.overview!.getBoundingClientRect();
+			let top = box.top;
+			if (innerWidth > 860) {
+				let high = Infinity;
+				for (const field of fields) {
+					projected
+						.set(field.x, displayHeight(field.x, field.z) + 0.1, field.z)
+						.project(camera);
+					high = Math.min(high, (1 - projected.y) * innerHeight * 0.5);
+				}
+				top = Math.max(top, high - 55);
+			}
+			weatherBounds.set(
+				(innerHeight - top - 18) * ratio,
+				(innerHeight - top) * ratio,
+			);
+		}
+		showers.update(
+			renderer.domElement.width,
+			renderer.domElement.height,
+			ratio * (innerWidth <= 860 ? 0.78 : 1),
+		);
 		renderer.render(scene, camera);
 		renderCount++;
 		if (inspect) {
+			root.dataset.weatherWeights = JSON.stringify(weather.toArray());
+			root.dataset.uplift = JSON.stringify(uplift.toArray());
 			root.dataset.fieldLighting = JSON.stringify(
 				fieldQuiet.toArray().map((value) => Math.round(value * 1000) / 1000),
 			);
@@ -1169,6 +1451,9 @@ export async function createAtlasWorld(
 				delay: 650,
 			});
 		}
+		// Unhide the annotation layer before measuring the first frame. A
+		// reduced-motion visit may never get a second frame to correct it.
+		if (root.dataset.sceneReady !== "true") root.dataset.sceneReady = "true";
 		projectLabels();
 		if (lastInspection === 0 || now - lastInspection > 900) {
 			lastInspection = now;
@@ -1214,8 +1499,8 @@ export async function createAtlasWorld(
 				});
 			}
 		}
-		if (root.dataset.sceneReady !== "true") root.dataset.sceneReady = "true";
 		const settling =
+			growing ||
 			trailMoving ||
 			fieldQuiet.distanceToSquared(targetFieldQuiet) > 0.000004 ||
 			markersSettling ||
@@ -1280,18 +1565,20 @@ export async function createAtlasWorld(
 	}
 	function resize() {
 		surveyMove = null;
-		renderer.setSize(innerWidth, innerHeight);
-		renderer.setPixelRatio(
-			Math.min(devicePixelRatio, innerWidth < 700 ? 1.35 : 1.65),
-		);
+		sizeChanged = true;
+		quality.resize(innerWidth, innerHeight, devicePixelRatio);
+		renderer.domElement.style.width = `${innerWidth}px`;
+		renderer.domElement.style.height = `${innerHeight}px`;
 		camera.aspect = innerWidth / innerHeight;
 		camera.updateProjectionMatrix();
 		goals();
 	}
 	listen(window, "resize", resize);
+	if (portrait) listen(portrait, "close", invalidate);
+	if (game) listen(game, "close", invalidate);
 	if (trail?.control) {
 		listen(trail.control, "input", () => {
-			trail.change();
+			trail.change(true);
 			appearance();
 		});
 	}
@@ -1564,6 +1851,7 @@ export async function createAtlasWorld(
 			targetDrag = 0;
 			pointer.x = 0;
 			pointer.y = 0;
+			if (paused) easedPointer.x = easedPointer.y = 0;
 			goals();
 		},
 		pause(value) {
@@ -1589,6 +1877,9 @@ export async function createAtlasWorld(
 				}
 			});
 			surveyBase.dispose();
+			mist.dispose();
+			clouds.dispose();
+			horizon.dispose();
 			renderer.dispose();
 			leaderLayer.dispose();
 

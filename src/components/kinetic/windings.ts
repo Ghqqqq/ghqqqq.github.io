@@ -17,11 +17,11 @@ function occlusion(p: T.Vector3, normal: T.Vector3, centers: T.Vector3[]) {
 	return Math.max(0.055, Math.exp(-covered * 0.16));
 }
 
-export function windings(mobile: boolean) {
+export function windings(mobile: boolean, softbox: T.Vector3) {
 	const path = new FeedbackLoop();
-	const segments = mobile ? 240 : 360;
+	const segments = mobile ? 360 : 480;
 	const wires = 24;
-	const sides = wires * (mobile ? 4 : 6);
+	const sides = wires * (mobile ? 8 : 10);
 	const frames = path.computeFrenetFrames(segments, true);
 	const samples = path.getSpacedPoints(72).slice(0, -1);
 	const positions = [],
@@ -113,14 +113,16 @@ export function windings(mobile: boolean) {
 	}));
 	const lacquer = new T.MeshPhysicalMaterial({
 		vertexColors: true,
-		roughness: 0.215,
-		metalness: 0.76,
-		anisotropy: 0.32,
-		clearcoat: 0.22,
-		clearcoatRoughness: 0.175,
+		roughness: 0.235,
+		metalness: 0.78,
+		anisotropy: 0.67,
+		clearcoat: 0.81,
+		clearcoatRoughness: 0.105,
+		ior: 1.52,
 	});
 	lacquer.onBeforeCompile = (shader) => {
 		shader.uniforms.phase = phase;
+		shader.uniforms.softbox = { value: softbox };
 		shader.uniforms.weave = weave;
 		shader.uniforms.sleeves = {
 			value: shades.map((shade) => shade.local.value),
@@ -132,15 +134,18 @@ export function windings(mobile: boolean) {
 		// with distance; no shadow maps or additional passes are required.
 		shader.vertexShader = `
 			uniform mat4 sleeves[3];
+			uniform vec3 softbox;
 			uniform float radii[3];
 			varying float shade;
 			varying vec2 lay;
+			varying vec3 spoolLight;
 			${shader.vertexShader}`.replace(
 			"#include <begin_vertex>",
 			`#include <begin_vertex>
 			lay = uv;
+			spoolLight = normalize(mat3(viewMatrix)*softbox);
 			shade = 1.;
-			vec3 ray = normalize(vec3(-3.,5.,4.) * mat3(modelMatrix));
+			vec3 ray = normalize(softbox * mat3(modelMatrix));
 			for(int i=0; i<3; i++) {
 				vec3 p = (sleeves[i] * vec4(position,1.)).xyz;
 				vec3 dir = normalize(mat3(sleeves[i]) * ray);
@@ -152,7 +157,7 @@ export function windings(mobile: boolean) {
 			}`,
 		);
 		shader.fragmentShader =
-			`uniform float phase, weave; varying vec2 lay; varying float shade;\n${shader.fragmentShader}`
+			`uniform float phase, weave; varying vec2 lay; varying float shade; varying vec3 spoolLight;\n${shader.fragmentShader}`
 				.replace(
 					"#include <roughnessmap_fragment>",
 					`#include <roughnessmap_fragment>
@@ -179,7 +184,16 @@ export function windings(mobile: boolean) {
 				)
 				.replace(
 					"#include <opaque_fragment>",
-					"outgoingLight *= shade;\n#include <opaque_fragment>",
+					`// Beer-Lambert absorption through the tinted enamel, greatest at grazing angles.
+					vec3 eye = normalize(vViewPosition);
+					float thickness = 1. / max(.22,abs(dot(normal, eye)));
+					// A longitudinal lobe follows the actual helical tangent of the wire.
+					vec3 halfRay = normalize(spoolLight + eye);
+					float along = dot(halfRay, normalize(tbn[0]));
+					float satin = exp(-115. * along * along) * pow(max(0.,dot(normal,halfRay)), 7.);
+					outgoingLight += satin * vec3(1.18,.67,.28) * (.18 + .82 * diffuseColor.r);
+					outgoingLight *= shade * exp(-vec3(.015,.108,.19) * thickness);
+					#include <opaque_fragment>`,
 				);
 	};
 	const knot = new T.Mesh(geometry, lacquer);

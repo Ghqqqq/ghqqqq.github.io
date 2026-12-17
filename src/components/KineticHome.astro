@@ -31,7 +31,9 @@ const byId = (a: { data: { id: number } }, b: { data: { id: number } }) =>
 	<div class="lab">
 		<section class="intro wrap">
 			<div class="identity">
-				<div class="mono location"><span></span> Shanghai, CN <b>/</b> <time data-clock>UTC+8</time></div>
+				<div class="mono location"><span></span> Shanghai, CN <b>/</b>
+					<button type="button" data-watch disabled aria-pressed="false" aria-label="Inspect Shanghai clock" title="Inspect Shanghai clock"><time data-clock>UTC+8</time></button>
+				</div>
 				<h1>Hengquan<br/><em>Guo<span>.</span></em></h1>
 				<p class="role">PhD student at <a href="https://www.shanghaitech.edu.cn/">ShanghaiTech University</a></p>
 				<p class="focus">Reinforcement learning and bandits, from theoretical foundations to agentic and multimodal systems.</p>
@@ -47,6 +49,7 @@ const byId = (a: { data: { id: number } }, b: { data: { id: number } }) =>
 				<div class="callouts" hidden>
 					{groups.map((field,i) => <a href="#research" class="mono" data-callout={i}>
 						<span>{field.number}</span>{field.filterLabel}
+						<small data-connection hidden></small>
 					</a>)}
 				</div>
 				<a class="peek" hidden>
@@ -78,9 +81,12 @@ const byId = (a: { data: { id: number } }, b: { data: { id: number } }) =>
 				<h2>Selected <em>work.</em></h2>
 				{groups.map((field,i) => <details name="field" open={i===0} data-field={i} data-direction={field.id}>
 					<summary><span class="mono">{field.number}</span><span>{field.short}</span><sup>{field.papers.length}</sup><span class="chevron"></span></summary>
-					{field.papers.map(({id,data,print},j) => <a class="paper" href={paperPath(id)} data-node={j} data-print={print}>
+					{field.papers.map(({id,data,print},j) => <><a class="paper" href={paperPath(id)} data-node={j} data-print={print} data-paper-id={id} data-source-id={data.lineage?.sourceId}>
 						<span class="mono">{data.year}</span><div><strong>{data.title}</strong><small>{data.venueShort ?? data.venue}</small></div><svg><use href="#arrow"/></svg>
-					</a>)}
+					</a>{data.lineage && selected.some(p => p.id === data.lineage?.sourceId) && <button hidden data-trace-paper={id} aria-pressed="false" title={data.lineage.text}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="7" r="3"/><path d="M8 17c8 0 0-10 8-10"/></svg>
+						<span>Idea lineage</span><span>{selected.find(p => p.id === data.lineage?.sourceId)?.data.year} &rarr; {data.year}</span>
+					</button>}</>)}
 				</details>)}
 				<a class="archive" href="/kinetic/publications/">All {publications.length} publications <svg><use href="#arrow"/></svg></a>
 			</div>

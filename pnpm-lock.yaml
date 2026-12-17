@@ -41,6 +41,9 @@ importers:
       sharp:
         specifier: ^0.33.5
         version: 0.33.5
+      snake-game-engine:
+        specifier: 1.2.0
+        version: 1.2.0
       three:
         specifier: 0.185.1
         version: 0.185.1
@@ -2110,6 +2113,9 @@ packages:
     resolution: {integrity: sha512-4zemZi0HvTnYwLfrpk/CF9LOd9Lt87kAt50GnqhMpyF9U3poDAP2+iukq2bZsO/ufegbYehBkqINbsWxj4l4cw==}
     engines: {node: '>= 18'}
 
+  snake-game-engine@1.2.0:
+    resolution: {integrity: sha512-g70Vo/RYBGbgPLOvvh8pw/rjLFHgBute4VEaCk3W6j6XC7ORU8eSQYEDo80uYOnJDYiFO/rrJp0ei70C1ZbyhQ==}
+
   source-map-js@1.2.1:
     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
     engines: {node: '>=0.10.0'}
@@ -2420,6 +2426,18 @@ packages:
 
   wicked-good-xpath@1.3.0:
     resolution: {integrity: sha512-Gd9+TUn5nXdwj/hFsPVx5cuHHiF5Bwuc30jZ4+ronF1qHK5O7HD0sgmXWSEgwKquT3ClLoKPVbO6qGwVwLzvAw==}
+
+  ws@8.23.3:
+    resolution: {integrity: sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
 
   xxhash-wasm@1.1.0:
     resolution: {integrity: sha512-147y/6YNh+tlp6nd/2pWq38i9h6mz/EuQ6njIrmW8D1BS5nCqs0P6DG+m6zTGnNz5I+uhZ0SHxBs9BsPrwcKDA==}
@@ -4929,6 +4947,13 @@ snapshots:
 
   smol-toml@1.6.0: {}
 
+  snake-game-engine@1.2.0:
+    dependencies:
+      ws: 8.23.3
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   source-map-js@1.2.1: {}
 
   source-map@0.7.6: {}
@@ -5136,6 +5161,8 @@ snapshots:
   which-pm-runs@1.1.0: {}
 
   wicked-good-xpath@1.3.0: {}
+
+  ws@8.23.3: {}
 
   xxhash-wasm@1.1.0: {}
 

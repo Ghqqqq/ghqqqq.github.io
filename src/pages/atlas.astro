@@ -1,7 +1,6 @@
 ---
-import { Image } from "astro:assets";
 import { getCollection, getEntry, render } from "astro:content";
-import Portrait from "../assets/profile-bird-original.png";
+import Robin from "../components/Robin.astro";
 import AtlasPoster from "../components/atlas/AtlasPoster.astro";
 import {
 	fieldForPaper,
@@ -80,7 +79,7 @@ const coordinate = "31.2304° N · 121.4737° E";
 
 <Layout title="Hengquan Guo" description="Reinforcement learning and bandits, from theoretical foundations to agentic and multimodal systems." layout="home" ambient="none">
 	<script is:inline>document.documentElement.dataset.atlasPhase = "overview"; document.documentElement.dataset.homeHero = "visible";</script>
-	<script is:inline data-atlas-intro-gate>(() => { try { if (scrollY > 40 || location.hash || matchMedia("(prefers-reduced-motion: reduce)").matches || sessionStorage.getItem("atlas-intro")) return; sessionStorage.setItem("atlas-intro", "played"); document.documentElement.dataset.atlasIntro = ""; } catch {} })();</script>
+	<script is:inline data-atlas-intro-gate>(() => { try { if (scrollY > 40 || location.hash || matchMedia("(prefers-reduced-motion: reduce)").matches || sessionStorage.getItem("atlas-intro")) return; sessionStorage.setItem("atlas-intro", "played"); if (!document.documentElement.dataset.transferring) document.documentElement.dataset.atlasIntro = ""; } catch {} })();</script>
 	<article class="atlas-experience" data-atlas-experience data-view="map" data-field="all" data-surface="relief">
 		<script type="application/json" id="atlas-paper-data" set:html={JSON.stringify(papers).replace(/</g,"\\u003c")} />
 		<div class="atlas-world" data-atlas-world aria-hidden="true"></div>
@@ -109,7 +108,7 @@ const coordinate = "31.2304° N · 121.4737° E";
 				<p class="atlas-overline">Shanghai &middot; Reinforcement learning</p>
 				<h1><span>Hengquan</span><span>Guo<span class="name-period">.</span></span></h1>
 				<p class="opening-statement">Research as<br /><em>a living atlas.</em></p>
-				<div class="opening-profile"><Image src={Portrait} alt="Hengquan Guo's blue bird portrait" width={64} height={64} loading="eager" /><p>PhD student<br /><span>ShanghaiTech University</span></p></div>
+				<div class="opening-profile"><Robin/><p>PhD student<br /><span>ShanghaiTech University</span></p></div>
 				<div class="opening-links"><a href="https://scholar.google.com/citations?user=8bGinucAAAAJ&hl=zh-CN" target="_blank" rel="noopener noreferrer">Google Scholar <span aria-hidden="true">↗</span></a><a href="mailto:guohq@shanghaitech.edu.cn">guohq (at) shanghaitech.edu.cn</a><a href="mailto:guohq46@qq.com">guohq46 (at) qq.com</a></div>
 			</div>
 			<div class="opening-map-space" data-scene-frame="overview" aria-hidden="true"><AtlasPoster priority /><SurveyFrame caption="Fig. 01 — Research terrain" coordinate={coordinate} meta={`${fields.length} fields · ${selected.length} selected · ${surveySpan}`} /></div>

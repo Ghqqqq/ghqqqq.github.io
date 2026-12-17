@@ -1,6 +1,16 @@
 import * as T from "three";
 import { cutaway, draftingRing } from "./drafting";
-import { corundum, jewelCut, latheFinish, seatShadows } from "./optics";
+import { escapement } from "./escapement";
+import { dialFace, rollers, screw } from "./machining";
+import {
+	corundum,
+	inscribedSeat,
+	jewelCut,
+	latheFinish,
+	seatShadows,
+} from "./optics";
+import { reflections } from "./reflections";
+import { shanghaiTime } from "./shanghai";
 import { traces } from "./traces";
 import { windings } from "./windings";
 
@@ -51,15 +61,15 @@ function studio() {
 }
 
 // Engraving UVs run once around the circumference, including the seam.
-function engraving(index: number, mobile: boolean, label: string) {
+function engraving(index: number, resolution: number, label: string) {
 	const canvas = document.createElement("canvas");
-	canvas.width = mobile ? 2048 : 4096;
-	canvas.height = 96;
+	canvas.width = resolution;
+	canvas.height = (resolution * 96) / 4096;
 	const ctx = canvas.getContext("2d")!;
 	const light = index !== 1;
 	ctx.fillStyle = light ? "#e2e2df" : "#191c23";
-	ctx.fillRect(0, 0, canvas.width, 96);
-	ctx.scale(canvas.width / 4096, 1);
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	ctx.scale(canvas.width / 4096, canvas.height / 96);
 	ctx.textAlign = "center";
 	ctx.font = "bold 35px monospace";
 	for (let n = 0; n < 240; n++) {
@@ -80,8 +90,11 @@ function engraving(index: number, mobile: boolean, label: string) {
 			);
 	}
 	ctx.font = "600 37px monospace";
-	const inscription = `0${index + 1} / ${label.toUpperCase()}`;
 	for (let i = 0; i < 2; i++) {
+		const inscription =
+			index === 0 && i === 1
+				? "H. GUO \u00b7 SHANGHAI"
+				: `0${index + 1} / ${label.toUpperCase()}`;
 		const x = 846 + 2048 * i;
 		const width = ctx.measureText(inscription).width + 116;
 		ctx.fillStyle = light ? "#e2e2df" : "#191c23";
@@ -124,7 +137,11 @@ function rim(
 	z: number,
 	m: T.Material,
 ) {
-	const object = mesh(parent, new T.TorusGeometry(r, tube, 8, 180), m);
+	const object = mesh(
+		parent,
+		new T.TorusGeometry(r, tube, 12, r > 1 ? 288 : 48),
+		m,
+	);
 	object.position.z = z;
 	return object;
 }
@@ -132,19 +149,18 @@ function rim(
 // A revolved section with bevels on the inner and outer edges.
 function turnedPart(r: number, w: number, d: number, bevel: number) {
 	const profile = [
-		[r + w - bevel, -d],
-		[r + w, -d + bevel],
-		[r + w, d - bevel],
-		[r + w - bevel, d],
 		[r - w + bevel, d],
 		[r - w, d - bevel],
 		[r - w, -d + bevel],
 		[r - w + bevel, -d],
 		[r + w - bevel, -d],
+		[r + w, -d + bevel],
+		[r + w, d - bevel],
+		[r + w - bevel, d],
 	];
 	return new T.LatheGeometry(
 		profile.map(([x, y]) => new T.Vector2(x, y)),
-		192,
+		360,
 	).rotateX(Math.PI / 2);
 }
 
@@ -165,13 +181,15 @@ function bearing(
 		new T.CylinderGeometry(0.172, 0.172, 0.325, 32).rotateX(Math.PI / 2),
 		ink,
 	);
-	rim(pivot, 0.136, 0.035, 0.167, steel);
-	mesh(
-		pivot,
-		new T.CylinderGeometry(0.11, 0.11, 0.032, 32).rotateX(Math.PI / 2),
-		steel,
-	).position.z = 0.17;
-	mesh(pivot, new T.BoxGeometry(0.15, 0.029, 0.008), ink).position.z = 0.188;
+	rim(pivot, 0.157, 0.015, 0.169, steel);
+	rim(pivot, 0.114, 0.006, 0.17, back);
+	pivot.add(rollers(0.132, 26, back));
+	const cap = screw();
+	for (const turn of [0, Math.PI]) {
+		const head = mesh(pivot, cap, steel);
+		head.rotation.z = turn + 0.27 * r;
+		head.position.z = 0.166;
+	}
 	mesh(
 		pivot,
 		new T.CylinderGeometry(0.105, 0.105, 0.04, 32).rotateX(Math.PI / 2),
@@ -186,8 +204,22 @@ function knurl(
 	count: number,
 	side: number,
 ) {
+	const pitch = (tau * radius) / count;
+	const tooth = new T.Shape();
+	tooth.moveTo(-0.041, -pitch * 0.136);
+	tooth.lineTo(-0.021, -pitch * 0.203);
+	tooth.lineTo(0.039, -pitch * 0.314);
+	tooth.lineTo(0.039, pitch * 0.314);
+	tooth.lineTo(-0.021, pitch * 0.203);
+	tooth.lineTo(-0.041, pitch * 0.136);
+	tooth.closePath();
 	const teeth = new T.InstancedMesh(
-		new T.BoxGeometry(0.092, (tau * radius * 0.56) / count, 0.085),
+		new T.ExtrudeGeometry(tooth, {
+			depth: 0.072,
+			bevelSegments: 1,
+			bevelThickness: 0.007,
+			bevelSize: 0.005,
+		}).translate(0, 0, -0.036),
 		color,
 		count,
 	);
@@ -203,8 +235,10 @@ function knurl(
 }
 
 export function instrument(
-	fields: { count: number; label: string }[],
+	fields: { papers: { venue: string; year: string }[]; label: string }[],
 	mobile: boolean,
+	maxTextureSize: number,
+	onChange: () => void,
 ) {
 	const scene = new T.Scene();
 	const env = studio();
@@ -219,19 +253,25 @@ export function instrument(
 	scene.add(rig, key, edge, new T.HemisphereLight(0xffffff, 0xffeee1, 0.21));
 	const { brush, grain } = latheFinish();
 	const steel = brush(0xeeeae5, 0.155, 0.96);
+	const dial = brush(0xd9dfe8, 0.23, 0.8);
+	dial.vertexColors = true;
 	const tin = brush(0xc4cbd6, 0.205);
 	const enamel = brush(0x1b1d23, 0.195, 0.68);
 	tin.vertexColors = enamel.vertexColors = true;
 	const bronze = metal(0xffad64, 0.24);
 	const copper = metal(0xe87432, 0.24);
 	const carbon = metal(0x22252b, 0.22, 0.65);
-	const ruby = corundum();
+	const ruby = corundum(key.position);
 	const brilliant = jewelCut();
-	const { knot, contours, phase, shades, weave } = windings(mobile);
+	const { knot, contours, phase, shades, weave } = windings(
+		mobile,
+		key.position,
+	);
 	rig.add(knot);
 	const solid = new Set<T.MeshStandardMaterial>([
 		knot.material,
 		steel,
+		dial,
 		tin,
 		enamel,
 		carbon,
@@ -240,7 +280,9 @@ export function instrument(
 		ruby,
 	]);
 	const drawings = [contours];
-	const rings = fields.map(({ count, label }, i) => {
+	const bezel = new T.RingGeometry(0.094, 0.165, 64);
+	const rings = fields.map(({ papers, label }, i) => {
+		const count = papers.length;
 		const pivot = new T.Group(),
 			spin = new T.Group();
 		rig.add(pivot);
@@ -256,7 +298,7 @@ export function instrument(
 		const scaleMaterial = brush(i === 2 ? 0xffbb8a : 0xffffff, 0.26, 0.65);
 		scaleMaterial.vertexColors = true;
 		solid.add(scaleMaterial);
-		scaleMaterial.map = engraving(i, mobile, label);
+		scaleMaterial.map = engraving(i, Math.min(8192, maxTextureSize), label);
 		const scale = mesh(
 			spin,
 			seatShadows(
@@ -290,35 +332,25 @@ export function instrument(
 			rim(spin, radius - 0.096, 0.016, 0.143 * sign, steel);
 			rim(spin, radius - 0.052, 0.009, 0.15 * sign, i === 1 ? bronze : carbon);
 		}
-		const stamp = new T.InstancedMesh(
-			new T.BoxGeometry(0.057, 0.014, 0.012),
-			i === 1 ? steel : carbon,
-			120,
-		);
-		const pen = new T.Object3D();
-		for (let j = 0; j < 120; j++) {
-			const angle = (tau * j) / 120;
-			pen.scale.x = j % 5 === 0 ? 1.75 : 1;
-			const r = radius + (j % 5 === 0 ? 0.031 : 0.057);
-			pen.position.set(r * Math.cos(angle), r * Math.sin(angle), 0.151);
-			pen.rotation.z = angle;
-			pen.updateMatrix();
-			stamp.setMatrixAt(j, pen.matrix);
-		}
-		spin.add(stamp);
+		mesh(spin, dialFace(radius, i === 1), dial);
 		for (const angle of [0, Math.PI])
 			bearing(spin, radius, angle, steel, carbon, bronze);
 		const lines = draftingRing(radius);
 		spin.add(lines);
 		drawings.push(lines);
-		const nodes = Array.from({ length: count }, (_, j) => {
+		const nodes = papers.map(({ venue, year }, j) => {
 			const a = ((j + 0.25) / count) * tau;
 			const node = new T.Group();
 			node.position.set(radius * Math.cos(a), radius * Math.sin(a), 0.15);
 			spin.add(node);
-			rim(node, 0.12, 0.032, 0.002, carbon);
-			rim(node, 0.106, 0.016, 0.031, bronze);
-			rim(node, 0.138, 0.008, 0.018, steel);
+			rim(node, 0.13, 0.035, 0.002, carbon);
+			rim(node, 0.101, 0.007, 0.045, bronze);
+			rim(node, 0.162, 0.006, 0.039, steel);
+			const insert = inscribedSeat(venue, year, key.position);
+			solid.add(insert);
+			const seat = mesh(node, bezel, insert);
+			seat.position.z = 0.041;
+			seat.rotation.z = a - Math.PI / 2;
 			const pin = mesh(node, brilliant, ruby);
 			pin.rotation.z = a;
 			return { node, pin, angle: a };
@@ -336,6 +368,27 @@ export function instrument(
 			setPrint: path.setPrint,
 		};
 	});
+	const clock = escapement(
+		rings[0].pivot,
+		rings[0].spin,
+		rings[0].radius,
+		steel,
+		bronze,
+		carbon,
+		solid,
+	);
+	const night = new T.Color(0xffdfb6),
+		noon = new T.Color(0xfff9ef);
+	const moon = new T.Color(0xaacaff),
+		sky = new T.Color(0xdbe6ff);
+	const releaseReflections = reflections(
+		scene,
+		rings,
+		knot,
+		key,
+		[steel, tin, enamel, dial, bronze, ...rings.map((r) => r.scale.material)],
+		onChange,
+	);
 	const scan = cutaway(solid, drawings);
 	const inverse = new T.Matrix4();
 	knot.onBeforeRender = () => {
@@ -370,14 +423,24 @@ export function instrument(
 		pickables,
 		phase,
 		weave,
-		light(x: number, y: number, sweep: number) {
-			scene.environmentRotation.set(0.12 * y, 0.26 * x, 0.04 * x);
+		casework: clock.casework,
+		light(x: number, y: number, sweep: number, epochMs: number) {
+			const time = shanghaiTime(epochMs);
+			clock.tick(time);
+			key.color.lerpColors(night, noon, time.daylight);
+			edge.color.lerpColors(moon, sky, time.daylight);
+			scene.environmentRotation.set(
+				0.19 * y,
+				0.46 * x + 0.08 * (1 - time.daylight),
+				0.08 * x,
+			);
 			key.position.set(-3 + 2.6 * x, 5 - 1.8 * y, 4);
 			edge.position.set(2 + 2.4 * x, 4, -3 + 1.8 * y);
+			bounce.position.set(x * 0.46, -y * 0.36, 0.18);
 			scan.light.value = sweep;
 		},
 		scan,
-		dispose() {
+		dispose(final = true) {
 			const materials = new Set<T.Material>();
 			scene.traverse((child) => {
 				if (
@@ -396,6 +459,7 @@ export function instrument(
 			}
 			env.dispose();
 			grain.dispose();
+			releaseReflections(final);
 		},
 	};
 }

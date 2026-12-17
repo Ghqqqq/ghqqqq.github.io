@@ -1,0 +1,111 @@
+---
+import portrait from "../assets/profile-bird-original.png";
+---
+<button class="robin-logo" aria-label="View Robin up close" title="View Robin up close" aria-haspopup="dialog" aria-controls="robin-view">
+	<img src={portrait.src} width="44" height="44" alt=""/>
+</button>
+<dialog id="robin-view" aria-labelledby="robin-name">
+	<div class="robin-sheet">
+		<button data-close-robin title="Close" aria-label="Close" autofocus>
+			<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+		</button>
+		<div class="robin-stage">
+			<img src={portrait.src} width="256" height="256" alt="Robin, Hengquan Guo’s blue bird with a golden star"/>
+			<button type="button" data-robin-star aria-label="Greet Robin" title="Greet Robin" hidden></button>
+		</div>
+		<div class="robin-credit">
+			<h2 id="robin-name">Robin<em>.</em></h2>
+			<div class="tools" hidden>
+				<button data-robin-motion title="Pause motion" aria-pressed="false" aria-label="Pause motion">
+					<svg viewBox="0 0 24 24"><path class="pause" d="M8 5v14M16 5v14" stroke-width="3"/><path class="play" d="m6 4 13 8-13 8Z"/></svg>
+				</button>
+				<button data-front title="Face forward" aria-label="Face forward"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .4 5"/></svg></button>
+			</div>
+		</div>
+	</div>
+</dialog>
+<style>
+	:global(html:has(#robin-view[open])) {overflow:hidden}
+	.robin-logo {
+		position:relative;
+		display:block;
+		flex:none;
+		width:44px;
+		height:44px;
+		overflow:hidden;
+		border-radius:50%;
+	}
+	.robin-logo, #robin-view button {
+		cursor:pointer;
+		padding:0;
+		background:transparent;
+		color:inherit;
+		border:0;
+	}
+	.robin-logo img, .robin-stage img {
+		width:100%;
+		height:auto;
+		display:block;
+		border-radius:50%;
+		pointer-events:none;
+	}
+	.robin-logo :global(canvas), .robin-stage :global(canvas) {
+		position:absolute;
+		inset:0;
+		width:100%;
+		height:100%;
+		pointer-events:none;
+	}
+	:global(.robin-logo:has(canvas[data-painted])) img,
+	:global(.robin-stage:has(canvas[data-painted])) img {opacity:0}
+	#robin-view {
+		background:transparent;
+		color:var(--ink,#fff);
+		margin:auto;
+		padding:0;
+		width:max-content;
+		max-width:none;
+		max-height:none;
+		border:0;
+		overflow:visible;
+	}
+	#robin-view::backdrop {
+		background:color-mix(in srgb,var(--paper,#1735d6) 94%,transparent);
+		backdrop-filter:blur(14px);
+	}
+	:global(.opening-profile) #robin-view {
+		--ink:#fff;
+		--red:#f5ff65;
+		--rule:#ffffff49;
+	}
+	:global(.opening-profile) #robin-view::backdrop {background:#102287ed}
+	.robin-sheet {width:min(89vw, calc(100dvh - 138px),680px);position:relative}
+	.robin-stage {position:relative; touch-action:none;cursor:grab;user-select:none;aspect-ratio:1}
+	.robin-stage:active {cursor:grabbing}
+	.robin-credit {
+		display:flex;
+		align-items:center;
+		justify-content:space-between;
+		border-top:1px solid var(--rule);
+		padding-top:18px;
+	}
+	.robin-credit h2 {font-size:40px; margin:0}
+	.robin-credit em {color:var(--red)}
+	[data-close-robin] {position:absolute;right:0;top:-24px;z-index:1}
+	#robin-view button {width:44px;height:44px;display:grid;place-items:center}
+	#robin-view [data-robin-star] {
+		position:absolute;
+		z-index:1;
+		translate:-50% -50%;
+		touch-action:none;
+		outline-offset:1px;
+		border-radius:50%;
+	}
+	#robin-view [data-robin-star][hidden] {display:none}
+	#robin-view button:is(:hover,[aria-pressed="true"]) {color:var(--red)}
+	.tools:not([hidden]) {display:flex;align-items:center}
+	.tools[hidden] {display:none}
+	#robin-view svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55}
+	[aria-pressed="true"] .pause, [aria-pressed="false"] .play {display:none}
+	@media(max-width:860px){.robin-logo {width:36px;height:36px}}
+</style>

@@ -112,14 +112,15 @@ export function mountPlates() {
 	const studies = new Map<HTMLCanvasElement, ReturnType<typeof study>>();
 	let frame = 0;
 	const html = document.documentElement;
-	const robin = document.querySelector("dialog")!;
+	const dialogs = Array.from(document.querySelectorAll("dialog"));
+	const covered = () => dialogs.some((dialog) => dialog.open);
 	function schedule() {
-		if (!frame && !document.hidden && !robin.open && visible.size)
+		if (!frame && !document.hidden && !covered() && visible.size)
 			frame = requestAnimationFrame(print);
 	}
 	function print(now: number) {
 		frame = 0;
-		if (document.hidden || robin.open) return;
+		if (document.hidden || covered()) return;
 		const paused = html.hasAttribute("data-paused");
 		for (const plate of visible) studies.get(plate)?.paint(now, paused);
 		if (!paused) schedule();
@@ -184,7 +185,7 @@ export function mountPlates() {
 		resize.observe(canvas);
 	}
 	document.addEventListener("visibilitychange", schedule);
-	robin.addEventListener("close", schedule);
+	for (const dialog of dialogs) dialog.addEventListener("close", schedule);
 	window.addEventListener("pagehide", (event) => {
 		if (event.persisted) return;
 		cancelAnimationFrame(frame);

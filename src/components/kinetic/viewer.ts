@@ -1,6 +1,9 @@
 import * as T from "three";
+import { type BridgeFrame, bridgeEvent } from "../edition-bridge";
+import { renderQuality } from "../render-quality";
 import { createRenderer } from "../renderer";
 import { instrument } from "./instrument";
+import { connections, filament } from "./lineage";
 import { loupe } from "./loupe";
 import { dialSpan, handoffPose, passage } from "./passage";
 import { glance } from "./robin-motion";
@@ -33,6 +36,7 @@ export function startViewer(
 	portrait: HTMLDialogElement,
 ) {
 	const host = document.querySelector<HTMLElement>("[data-model]")!;
+	const game = document.querySelector<HTMLDialogElement>("#snake-board-wrap");
 	const dial = host.querySelector<HTMLElement>(".dial")!;
 	const research = document.querySelector<HTMLElement>("#research")!;
 	const nav = document.querySelector<HTMLElement>(".top")!;
@@ -45,6 +49,8 @@ export function startViewer(
 	const explode = document.querySelector<HTMLButtonElement>("[data-explode]")!;
 	const section = document.querySelector<HTMLButtonElement>("[data-section]")!;
 	const magnify = document.querySelector<HTMLButtonElement>("[data-lens]")!;
+	const watchButton =
+		document.querySelector<HTMLButtonElement>("[data-watch]")!;
 	const reset = document.querySelector<HTMLButtonElement>("[data-reset]")!;
 	const rows = fields.map((field) =>
 		Array.from(field.querySelectorAll<HTMLAnchorElement>("[data-node]")),
@@ -53,14 +59,20 @@ export function startViewer(
 	const device = createRenderer(T.WebGLRenderer, true);
 	if (!device) return;
 	const renderer = device;
+	const quality = renderQuality();
 	renderer.toneMapping = T.NeutralToneMapping;
-	renderer.toneMappingExposure = 0.83;
+	renderer.toneMappingExposure = 0.78;
 	const model = instrument(
 		rows.map((g, i) => ({
-			count: g.length,
+			papers: g.map((row) => ({
+				venue: row.querySelector("small")!.textContent!,
+				year: row.querySelector(".mono")!.textContent!,
+			})),
 			label: choices[i].children[1].textContent!,
 		})),
 		compact.matches,
+		renderer.capabilities.maxTextureSize,
+		redraw,
 	);
 	const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
 	const lens = loupe(renderer, camera);
@@ -73,6 +85,70 @@ export function startViewer(
 		parallax = new T.Vector2();
 	const signal = new T.Color(0xfa4618);
 	const { rig, knot, rings, scene } = model;
+	const edges = connections(
+		rows.map((group) =>
+			group.map((link) => ({
+				id: link.dataset.paperId!,
+				year: link.querySelector(".mono")!.textContent!,
+				source: link.dataset.sourceId,
+			})),
+		),
+	);
+	const thread = filament();
+	scene.add(thread.thread);
+	const previewMode = new URLSearchParams(location.search).get("view");
+	function leavePreview(...names: string[]) {
+		const url = new URL(location.href);
+		if (names.includes(url.searchParams.get("view") ?? "")) {
+			url.searchParams.delete("view");
+			history.replaceState(history.state, "", url);
+		}
+	}
+	const lineageButtons =
+		document.querySelectorAll<HTMLButtonElement>("[data-trace-paper]");
+	type Lineage = (typeof edges)[number];
+	let pinned: Lineage | undefined;
+	let priorManual: boolean | null = null;
+	let priorWire = false;
+	const priorRotation = new T.Vector2();
+	let lensTarget: T.Object3D | undefined;
+	let findJewel = false;
+	const lensStart = new T.Vector2();
+	let current: Lineage | undefined;
+	let threadAge = 0;
+	function pinLineage(edge?: Lineage) {
+		if (pinned === edge) return;
+		if (edge) {
+			if (inspecting) inspect(false);
+			if (!pinned) priorManual = manual;
+			manual = true;
+			introTime = assemblyDuration;
+		} else {
+			manual = priorManual;
+			leavePreview("lineage");
+		}
+		pinned = edge;
+		for (const button of lineageButtons)
+			button.setAttribute(
+				"aria-pressed",
+				String(button.dataset.tracePaper === edge?.id),
+			);
+		redraw();
+	}
+	for (const button of lineageButtons) {
+		const edge = edges.find((link) => link.id === button.dataset.tracePaper);
+		if (!edge) continue;
+		button.hidden = false;
+		button.addEventListener("click", () => {
+			if (pinned === edge) return pinLineage();
+			pinLineage(edge);
+			if (compact.matches || crossing > 0.1)
+				(compact.matches ? dial : research).scrollIntoView({
+					block: compact.matches ? "center" : "start",
+					behavior: paused ? "instant" : "smooth",
+				});
+		});
+	}
 	const point = new T.Vector3();
 	const viewport = new T.Vector2();
 	const transfer = passage();
@@ -82,6 +158,7 @@ export function startViewer(
 	renderer.domElement.setAttribute("aria-hidden", "true");
 	host.append(renderer.domElement);
 	let time = 0,
+		clockTime = Date.now(),
 		last = 0,
 		frameId = 0,
 		unavailable = false,
@@ -96,13 +173,19 @@ export function startViewer(
 		paper = -1,
 		currentLabel = "";
 	let inspecting = false,
+		clockView = false,
+		clockAlignment = 0,
 		touching = false,
 		wire = false,
 		scan = 0,
 		left = 0,
 		span = 0;
 	let introTime =
-		!paused && !window.scrollY && !location.hash && firstVisit()
+		!paused &&
+		!window.scrollY &&
+		!location.hash &&
+		firstVisit() &&
+		!document.documentElement.dataset.transferring
 			? 0
 			: assemblyDuration;
 	let drag: {
@@ -115,6 +198,26 @@ export function startViewer(
 	} | null = null;
 	const on = new AbortController();
 	const options = { signal: on.signal };
+	let bridge = 0;
+	window.addEventListener(
+		bridgeEvent,
+		(event) => {
+			const frame = (event as CustomEvent<BridgeFrame>).detail;
+			bridge = frame.amount;
+			const box = host.getBoundingClientRect();
+			for (const { nodes } of rings) {
+				const pin = nodes[0]?.pin;
+				if (!pin) continue;
+				point.setFromMatrixPosition(pin.matrixWorld).project(camera);
+				frame.pins.push({
+					x: box.x + ((point.x + 1) * box.width) / 2,
+					y: box.y + ((1 - point.y) * box.height) / 2,
+				});
+			}
+			redraw();
+		},
+		options,
+	);
 	function redraw() {
 		dirty = true;
 		if (
@@ -122,6 +225,7 @@ export function startViewer(
 			visible &&
 			!unavailable &&
 			!document.hidden &&
+			!game?.open &&
 			!portrait.open
 		)
 			frameId = requestAnimationFrame(draw);
@@ -145,6 +249,8 @@ export function startViewer(
 			? 0
 			: T.MathUtils.clamp((1 - position / innerHeight - 0.025) / 0.82, 0, 1);
 		if (scroll > 0.5 !== next > 0.5) {
+			if (inspecting) inspect(false);
+			if (pinned && next <= 0.5) pinLineage();
 			manual = null;
 		}
 		scroll = next;
@@ -155,14 +261,29 @@ export function startViewer(
 		dock.inert = fade >= 0.99;
 		redraw();
 	}
+	function sampling(dpr: number) {
+		if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+		const disk = dial.getBoundingClientRect();
+		left = (origin.x - disk.width / 2) * dpr;
+		span = disk.width * dpr;
+		for (const { trace } of rings) {
+			trace.center.value.set(origin.x * dpr, (viewport.y - origin.y) * dpr);
+			trace.frame.value.set(
+				0,
+				0,
+				Math.min(viewport.x - origin.x, origin.x) * dpr,
+				span * 0.51,
+			);
+			trace.detail.value = dpr;
+			trace.compact.value = Number(compact.matches);
+		}
+	}
 	function size() {
 		const { width: w, height: h, x, top } = host.getBoundingClientRect();
 		const disk = dial.getBoundingClientRect();
 		const cx = disk.left - x + disk.width / 2,
 			cy = disk.top - top + disk.height / 2;
-		const pixelRatio = Math.min(devicePixelRatio, compact.matches ? 1.6 : 1.8);
-		if (renderer.getPixelRatio() !== pixelRatio)
-			renderer.setPixelRatio(pixelRatio);
+		const pixelRatio = quality.resize(w, h, devicePixelRatio);
 		if (w !== viewport.x || h !== viewport.y) renderer.setSize(w, h);
 		if (cx !== origin.x || cy !== origin.y || disk.width * pixelRatio !== span)
 			lens.focus.set(cx + disk.width * 0.13, cy - disk.width * 0.04);
@@ -178,20 +299,7 @@ export function startViewer(
 		);
 		viewport.set(w, h);
 		anchors = [];
-		left = (disk.left - x) * renderer.getPixelRatio();
-		span = disk.width * renderer.getPixelRatio();
-		for (const { trace } of rings) {
-			const dpr = renderer.getPixelRatio();
-			trace.center.value.set(cx * dpr, (h - cy) * dpr);
-			trace.frame.value.set(
-				0,
-				0,
-				Math.min(w - cx, cx) * dpr,
-				disk.width * 0.51 * dpr,
-			);
-			trace.detail.value = dpr;
-			trace.compact.value = Number(compact.matches);
-		}
+		sampling(pixelRatio);
 		camera.fov = T.MathUtils.radToDeg(
 			2 * Math.atan((dialSpan * 0.5 * h) / (disk.width * camera.position.z)),
 		);
@@ -329,6 +437,7 @@ export function startViewer(
 			!visible ||
 			unavailable ||
 			document.hidden ||
+			game?.open ||
 			portrait.open ||
 			crossing >= 0.43
 		)
@@ -337,6 +446,7 @@ export function startViewer(
 		// the slow, continuous motion, including on high-refresh displays.
 		const moving =
 			introTime < assemblyDuration ||
+			Math.abs(clockAlignment - Number(clockView)) > 0.005 ||
 			scan !== Number(wire) ||
 			Math.abs(disassembly - (manual === null ? scroll : Number(manual))) >
 				0.005;
@@ -344,11 +454,13 @@ export function startViewer(
 			frameId = requestAnimationFrame(draw);
 			return;
 		}
+		const ratio = quality.sample(now, moving || !!drag, paused && !drag);
+		if (ratio !== renderer.getPixelRatio()) sampling(ratio);
 		const first = last === 0;
 		const dt = first ? 0 : Math.min(0.1, (now - last) / 1000);
 		last = now;
 		const wasOpening = introTime < assemblyDuration;
-		if (!paused && !drag && peek.hidden) {
+		if (!paused && !drag && peek.hidden && !inspecting) {
 			time += dt;
 			introTime = Math.min(assemblyDuration, introTime + dt);
 		}
@@ -379,6 +491,7 @@ export function startViewer(
 		model.weave.value = opening.weave;
 		model.phase.value = time * 0.314;
 		const lerp = first || paused || reduced.matches ? 1 : 1 - Math.exp(-dt * 8);
+		clockAlignment = T.MathUtils.lerp(clockAlignment, Number(clockView), lerp);
 		const amount = manual === null ? scroll : Number(manual);
 		disassembly =
 			manual === null
@@ -390,11 +503,47 @@ export function startViewer(
 					);
 		const compactView = compact.matches;
 		const { align, drop } = handoffPose(crossing, compactView);
-		const open = T.MathUtils.lerp(disassembly, compactView ? 0 : 1, align);
+		const open = T.MathUtils.lerp(
+			T.MathUtils.lerp(disassembly, compactView ? 0 : 1, align),
+			0.53,
+			bridge,
+		);
+		const relation =
+			inspecting || crossing > 0.12 || bridge > 0
+				? undefined
+				: paper >= 0
+					? edges.find(
+							({ start, end }) =>
+								(start.ring === hovered && start.jewel === paper) ||
+								(end.ring === hovered && end.jewel === paper),
+						)
+					: pinned;
+		if (relation !== current) {
+			current = relation;
+			threadAge = 0;
+			caption.toggleAttribute("data-lineage", !!current);
+			for (const link of links)
+				link.querySelector<HTMLElement>("[data-connection]")!.hidden = true;
+			if (current) {
+				for (const { ring, jewel } of [current.start, current.end]) {
+					const paper = rows[ring][jewel];
+					rings[ring].setPrint(paper.dataset.print!);
+					const tag =
+						links[ring].querySelector<HTMLElement>("[data-connection]")!;
+					tag.textContent =
+						paper.querySelector("small")!.textContent +
+						" " +
+						paper.querySelector(".mono")!.textContent;
+					tag.hidden = false;
+				}
+			}
+		}
+		if (current) threadAge = paused || reduced.matches ? 1.4 : threadAge + dt;
 		const field = hovered >= 0 ? hovered : open > 0.5 ? active : -1;
 		rotation.lerp(target, drag ? 1 : lerp);
 		parallax.lerp(look, lerp);
-		model.light(parallax.x, parallax.y, opening.sweep);
+		if (!paused || first) clockTime = Date.now();
+		model.light(parallax.x, parallax.y, opening.sweep, clockTime);
 		rig.rotation.set(
 			(rotation.y + parallax.y * 0.104) * (1 - open) * (1 - align),
 			(rotation.x * (1 - open * 0.8) +
@@ -419,6 +568,9 @@ export function startViewer(
 			twist + Math.atan2(Math.sin(dx), Math.cos(dx)) * align,
 		);
 		knot.scale.setScalar(1 - 0.53 * ramp(open, 0.23, 0.92));
+		knot.scale.y *= 1 - 0.62 * bridge;
+		rig.position.x *= 1 - bridge;
+		rig.scale.multiplyScalar(1 + 0.096 * bridge);
 		const hideLabels =
 			open < 0.79 || inspecting || !peek.hidden || crossing > 0.1;
 		if (callouts.hidden !== hideLabels) callouts.hidden = hideLabels;
@@ -427,7 +579,14 @@ export function startViewer(
 		rings.forEach(({ spin, pivot, nodes, scale, trace }, i) => {
 			const offset = insertion(i, introTime);
 			const pose = ringPose(i, time, open, offset);
-			const selected = field === i;
+			const station =
+				current?.start.ring === i
+					? current.start
+					: current?.end.ring === i
+						? current.end
+						: undefined;
+			const selected = current ? !!station : field === i;
+			const jewel = station?.jewel ?? paper;
 			links[i].classList.toggle("active", selected);
 			trace.clock.value = time;
 			pivot.scale.setScalar(1 - 0.7 * ramp(crossing, 0.196, 0.43));
@@ -440,7 +599,7 @@ export function startViewer(
 			);
 			trace.imprint.value = T.MathUtils.lerp(
 				trace.imprint.value,
-				selected && paper >= 0 ? 1 : 0,
+				selected && jewel >= 0 ? 1 : 0,
 				lerp,
 			);
 			trace.dark.value = Number(dark);
@@ -449,29 +608,62 @@ export function startViewer(
 			pivot.position.z = pose.depth + (i - 1) * 2.45 * offset;
 			pivot.rotation.set(pose.pitch, pose.yaw, pose.roll);
 			const tracking =
-				selected && paper >= 0 && open > 0.5 && !dial.matches(":hover");
-			const spinAngle = tracking
-				? -Math.PI / 2 - nodes[paper].angle
-				: pose.turn;
+				selected &&
+				jewel >= 0 &&
+				open > 0.5 &&
+				(pinned || !dial.matches(":hover"));
+			const aim = station
+				? station === current?.start
+					? -2.16
+					: -2.45
+				: -Math.PI / 2;
+			if (i === 0 && clockAlignment > 0.001) {
+				pivot.rotation.x *= 1 - 0.82 * clockAlignment;
+				pivot.rotation.y *= 1 - 0.74 * clockAlignment;
+			}
+			const spinAngle =
+				i === 0 && clockView
+					? 1.12
+					: tracking
+						? aim - nodes[jewel].angle
+						: pose.turn;
 			const delta = spinAngle - spin.rotation.z;
 			spin.rotation.z += Math.atan2(Math.sin(delta), Math.cos(delta)) * lerp;
 			scale.material.emissive.lerp(selected ? signal : off, lerp);
 			scale.material.emissiveIntensity = 0.46;
 			nodes.forEach(({ node }, j) => {
-				const focus = selected && (paper < 0 || paper === j);
+				const focus = selected && (jewel < 0 || jewel === j);
 				node.scale.setScalar(
 					T.MathUtils.lerp(
 						node.scale.x,
-						focus ? (paper === j ? 1.84 : 1.19) : 1,
+						focus ? (jewel === j ? 1.84 : 1.19) : 1,
 						lerp,
 					),
 				);
 			});
 		});
-		const label =
-			field < 0
-				? "Research gyroscope"
-				: choices[field].children[1].textContent!;
+		thread.thread.visible = false;
+		if (current) {
+			const { start, end } = current;
+			thread.connect(
+				rings[start.ring].nodes[start.jewel].pin,
+				rings[end.ring].nodes[end.jewel].pin,
+				threadAge,
+				dark,
+				compactView,
+				open,
+			);
+		}
+		const label = clockView
+			? "Escapement"
+			: current
+				? (innerWidth < 1010 ? "" : "Idea lineage / ") +
+					current.first +
+					" \u2192 " +
+					current.year
+				: field < 0
+					? "Research gyroscope"
+					: choices[field].children[1].textContent!;
 		if (label !== currentLabel) {
 			caption.textContent = label;
 			currentLabel = label;
@@ -486,6 +678,25 @@ export function startViewer(
 			);
 		renderer.render(scene, camera);
 		if (inspecting) {
+			if (findJewel) {
+				lensTarget = chooseJewel();
+				findJewel = false;
+			}
+			if (lensTarget) {
+				point.setFromMatrixPosition(lensTarget.matrixWorld);
+				const scale = lensTarget.matrixWorld.getMaxScaleOnAxis();
+				const depth = camera.position.z - point.z;
+				// Keep the full inscription inside the clear aperture on wide displays.
+				lens.fit(
+					((clockView ? 0.478 : 0.336) * scale * viewport.y) /
+						(2 * depth * Math.tan(T.MathUtils.degToRad(camera.fov / 2))),
+				);
+				point.project(camera);
+				lens.focus.set(
+					((point.x + 1) * viewport.x) / 2,
+					((1 - point.y) * viewport.y) / 2,
+				);
+			}
 			lens.render(scene, dark, touching, (x, zoom) => {
 				model.scan(
 					cross,
@@ -499,6 +710,7 @@ export function startViewer(
 		if (!host.classList.contains("ready")) {
 			host.classList.add("ready");
 			tools.hidden = false;
+			watchButton.disabled = false;
 		}
 		dirty = false;
 		if (!paused && !drag) frameId = requestAnimationFrame(draw);
@@ -537,17 +749,72 @@ export function startViewer(
 		});
 	});
 	explode.onclick = () => {
-		manual = !(manual ?? scroll > 0.5);
+		const next = !(manual ?? scroll > 0.5);
+		if (inspecting) inspect(false);
+		pinLineage();
+		manual = next;
 		redraw();
 	};
 	function showSection(next: boolean) {
+		if (clockView && next) inspect(false);
 		wire = next;
 		updateToggle(section, wire, wire ? "Show materials" : "Show wireframe");
 		redraw();
 	}
 	section.onclick = () => showSection(!wire);
-	function inspect(next: boolean) {
+	function chooseJewel() {
+		let best = -Infinity;
+		let selected: T.Object3D | undefined;
+		const normal = new T.Vector3();
+		for (const { nodes } of rings) {
+			for (const { pin } of nodes) {
+				point.setFromMatrixPosition(pin.matrixWorld).project(camera);
+				normal.set(0, 0, 1).transformDirection(pin.matrixWorld);
+				const score = normal.z + point.y * 0.43 - Math.abs(point.x) * 0.12;
+				if (score <= best || normal.z < 0.06) continue;
+				mouse.set(point.x, point.y);
+				ray.setFromCamera(mouse, camera);
+				const hit = ray.intersectObjects(model.pickables, false)[0];
+				if (hit?.object !== pin) continue;
+				best = score;
+				selected = pin;
+			}
+		}
+		return selected;
+	}
+	function inspect(next: boolean, clock = false) {
+		if (next) pinLineage();
+		if (!next) leavePreview("clock", "loupe");
+		else if (!clock) leavePreview("clock");
+		if (clockView && !clock) {
+			manual = priorManual;
+			target.copy(priorRotation);
+			if (priorWire && !next) {
+				clockView = false;
+				showSection(true);
+			}
+		}
 		inspecting = next;
+		clockView = clock;
+		findJewel = next && !clock;
+		lensTarget = clock ? model.casework : undefined;
+		updateToggle(
+			watchButton,
+			clock,
+			clock ? "Close clock detail" : "Inspect Shanghai clock",
+		);
+		if (clock) {
+			priorManual = manual;
+			priorWire = wire;
+			priorRotation.copy(target);
+			manual = false;
+			showSection(false);
+			target.set(0, 0);
+			look.set(0, 0);
+		}
+		lens.magnification(
+			clock ? (compact.matches ? 5.2 : 4.45) : compact.matches ? 7.3 : 5.9,
+		);
 		touching = false;
 		updateToggle(magnify, next, next ? "Close magnifier" : "Magnify details");
 		dial.classList.toggle("inspect", next);
@@ -557,7 +824,22 @@ export function startViewer(
 		redraw();
 	}
 	magnify.onclick = () => inspect(!inspecting);
+	watchButton.onclick = () => {
+		inspect(!clockView, !clockView);
+		if (
+			clockView &&
+			compact.matches &&
+			dial.getBoundingClientRect().bottom > innerHeight
+		)
+			dial.scrollIntoView({
+				block: "center",
+				behavior: paused ? "instant" : "smooth",
+			});
+	};
 	function moveLens(x: number, y: number) {
+		if (clockView) inspect(true);
+		findJewel = false;
+		lensTarget = undefined;
 		const range = (span / renderer.getPixelRatio()) * 0.456;
 		lens.focus.set(
 			T.MathUtils.clamp(x, origin.x - range, origin.x + range),
@@ -567,8 +849,8 @@ export function startViewer(
 	}
 	function followPointer(event: PointerEvent) {
 		const box = host.getBoundingClientRect();
-		touching = event.pointerType === "touch";
 		moveLens(event.clientX - box.left, event.clientY - box.top);
+		touching = event.pointerType === "touch";
 	}
 	magnify.addEventListener(
 		"keydown",
@@ -595,6 +877,7 @@ export function startViewer(
 		"keydown",
 		(event) => {
 			if (event.key !== "Escape" || portrait.open) return;
+			if (pinned) pinLineage();
 			if (inspecting) inspect(false);
 			if (!peek.hidden) highlight(-1);
 		},
@@ -613,11 +896,12 @@ export function startViewer(
 		options,
 	);
 	reset.onclick = () => {
+		pinLineage();
+		inspect(false);
 		manual = null;
 		target.set(0, 0);
 		look.set(0, 0);
 		time = 0;
-		inspect(false);
 		lens.focus.copy(origin);
 		highlight(-1);
 		showSection(false);
@@ -633,6 +917,7 @@ export function startViewer(
 		(event) => {
 			if (
 				!visible ||
+				game?.open ||
 				portrait.open ||
 				paused ||
 				drag ||
@@ -661,6 +946,10 @@ export function startViewer(
 			redraw();
 			if (inspecting) {
 				dial.setPointerCapture(event.pointerId);
+				if (clockView) {
+					lensStart.set(event.clientX, event.clientY);
+					return;
+				}
 				followPointer(event);
 				return;
 			}
@@ -681,6 +970,15 @@ export function startViewer(
 		"pointermove",
 		(event) => {
 			if (inspecting) {
+				if (
+					clockView &&
+					(!dial.hasPointerCapture(event.pointerId) ||
+						Math.hypot(
+							event.clientX - lensStart.x,
+							event.clientY - lensStart.y,
+						) < 5)
+				)
+					return;
 				followPointer(event);
 				return;
 			}
@@ -737,7 +1035,7 @@ export function startViewer(
 		"lostpointercapture",
 		() => {
 			drag = null;
-			touching = false;
+			if (!inspecting) touching = false;
 			dial.classList.remove("grab");
 			dial.style.removeProperty("cursor");
 			redraw();
@@ -766,8 +1064,13 @@ export function startViewer(
 		"webglcontextlost",
 		() => {
 			unavailable = true;
+			// Detach Three's old GPU handles before it initializes a new context.
+			// Geometry and texture sources stay in memory for the next render.
+			lens.dispose();
+			model.dispose(false);
 			syncScroll();
 			host.classList.remove("ready");
+			watchButton.disabled = true;
 			tools.hidden = true;
 			highlight(-1);
 		},
@@ -784,6 +1087,7 @@ export function startViewer(
 	window.addEventListener("scroll", syncScroll, { passive: true, ...options });
 	document.addEventListener("visibilitychange", redraw, options);
 	portrait.addEventListener("close", redraw, options);
+	game?.addEventListener("close", redraw, options);
 	window.addEventListener(
 		"pagehide",
 		(event) => {
@@ -801,6 +1105,14 @@ export function startViewer(
 	);
 	syncField();
 	size();
+	if (previewMode === "loupe") {
+		inspect(true);
+	} else if (previewMode === "clock") {
+		inspect(true, true);
+	} else if (previewMode === "lineage" && edges.length) {
+		disassembly = 1;
+		pinLineage(edges[0]);
+	}
 	return (stop: boolean) => {
 		paused = stop;
 		syncScroll();

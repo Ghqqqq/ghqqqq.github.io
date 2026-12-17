@@ -1,0 +1,91 @@
+---
+import { fields } from "./atlas/atlas-data";
+import { terrainElevation } from "./atlas/terrain";
+import type { Edition } from "./editions";
+
+interface Props { edition: Edition }
+const { edition } = Astro.props;
+function project(x: number, z: number) {
+	const h = Math.max(.2,terrainElevation(x,z,fields));
+	return [Math.round(450 + 26*x - 9*z), Math.round(305 + 5*x + z*10 - h*24)];
+}
+const cuts = Array.from({length:33}, (_,i) => {
+	const z = i*.535-10.35;
+	const land = Array.from({length:157}, (_,j) => (j-78)*.17)
+		.filter(x => terrainElevation(x,z,fields)>=.32);
+	if (land.length<3) return "";
+	const left = land[0], right = land[land.length-1];
+	return Array.from({length:105}, (_,j) => project(left+(right-left)*j/104,z).join(",")).join(" ");
+}).filter(Boolean);
+const marks = fields.map(f => project(f.x,f.z));
+---
+<div data-bridge={edition} aria-hidden="true">
+	<svg viewBox="0 0 900 560" fill="none" stroke="currentColor" stroke-linejoin="round">
+		<g class="bezel" transform="translate(450 298) scale(1 .425)">
+			<circle r="392" opacity=".4"/><circle r="379" opacity=".8"/>
+			<circle r="385" stroke-width="8" stroke-dasharray="1 5.72"/>
+			<circle r="383" stroke-width="16" stroke-dasharray="1.8 65.05"/>
+			<circle r="352" opacity=".6"/><circle r="318" stroke-dasharray="3 8" opacity=".5"/>
+			<path d="M-410 0H410M0-416V416" stroke-width="1.4" opacity=".32"/>
+		</g>
+		<g class="profiles">
+			{cuts.map((line,i) => <polyline points={line} opacity={i%4===0 ? .94 : .58} stroke-width={i%4===0 ? 1.55 : .91}/>)}
+		</g>
+		<g class="bezel" opacity=".75" stroke-width="1">
+			<path d="M40 282v32m-16-16h32M860 282v32m-16-16h32M434 108h32m-16-16v32M434 488h32m-16-16v32"/>
+		</g>
+		{marks.map(([x,y],i) => <g data-peak data-x={x} data-y={y} transform={`translate(${x},${y})`}>
+			<circle r="4.5" fill="#f5ff65" stroke="#fff" stroke-width=".65" />
+			<g class="bezel">
+				<circle r="10" stroke="#f5ff65" opacity=".92" />
+				<path d="M0 -10V-52h29" opacity=".86" />
+				<text fill="currentColor" stroke="none" x="7" y="-59" font-family="monospace" font-size="14">{fields[i].number}</text>
+			</g>
+		</g>)}
+	</svg>
+</div>
+<script is:inline>
+	(() => {
+		try {
+			const crossing = sessionStorage.getItem("edition-crossing");
+			if (!crossing) return;
+			sessionStorage.removeItem("edition-crossing");
+			const [dest, created] = JSON.parse(crossing);
+			if (dest !== location.pathname || location.hash || Date.now()-created > 7000 ||
+				matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+			const html = document.documentElement;
+			html.dataset.transferring = "arrival";
+			setTimeout(() => {
+				if (html.dataset.transferring === "arrival") delete html.dataset.transferring;
+			}, 4100);
+		} catch {}
+	})();
+</script>
+<style>
+	[data-bridge] {
+		display:none;
+		position:fixed;
+		inset:0;
+		z-index:2147483600;
+		background:rgb(15 33 116 / var(--veil,1));
+		color:#c7e6ff;
+	}
+	:global(html[data-transferring]) [data-bridge] { display:block }
+	svg {
+		position:absolute;
+		left:calc(68% - 18% * var(--travel,1));
+		top:calc(48% + 2% * var(--travel,1));
+		translate:-50% -50%;
+		width:min(calc(58% + 9% * var(--travel,1)),112vh);
+		height:auto;
+	}
+	.profiles { transform-origin:450px 305px; transform:scaleY(var(--lift,1));
+		stroke:color-mix(in srgb, #ff6035 calc(100% - var(--thread,1)*100%), #cceeff); }
+	.bezel {opacity:var(--plate,1)}
+	@media(max-width:860px) {
+		svg {left:50%;top:calc(63% - 13% * var(--travel,1));width:min(99%,98vh)}
+	}
+	@media(prefers-reduced-motion:reduce) {
+		:global(html[data-transferring]) [data-bridge] {display:none}
+	}
+</style>

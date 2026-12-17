@@ -1,20 +1,27 @@
 import { rememberPrint } from "./impression";
 import { mountPlates } from "./plates";
+import { mountPortrait } from "./portrait-controls";
+import { shanghaiTime } from "./shanghai";
 
 function mountHome() {
 	const html = document.documentElement;
 	const clock = document.querySelector("[data-clock]")!;
-	const format = new Intl.DateTimeFormat("en-GB", {
-		timeZone: "Asia/Shanghai",
-		hour: "2-digit",
-		minute: "2-digit",
-		second: "2-digit",
-	});
+	let timer = 0;
 	const tick = () => {
-		clock.textContent = format.format(new Date());
+		const now = Date.now();
+		const { hour, minute, second } = shanghaiTime(now);
+		clock.textContent = [hour, minute, second]
+			.map((v) => String(v).padStart(2, "0"))
+			.join(":");
+		clearTimeout(timer);
+		timer = window.setTimeout(tick, 1000 - (now % 1000));
 	};
 	tick();
-	const timer = setInterval(tick, 1000);
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) clearTimeout(timer);
+		else tick();
+	});
+	window.addEventListener("pageshow", tick);
 	const fields = Array.from(
 		document.querySelectorAll<HTMLDetailsElement>("[data-field]"),
 	);
@@ -78,7 +85,7 @@ function mountHome() {
 		};
 	});
 	window.addEventListener("pagehide", (event) => {
-		if (!event.persisted) clearInterval(timer);
+		if (!event.persisted) clearTimeout(timer);
 	});
 	return { fields, choices, select };
 }
@@ -119,25 +126,10 @@ export function mount() {
 	mountPlates();
 	const html = document.documentElement;
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-	const portrait = document.querySelector<HTMLDialogElement>("#robin-view")!;
-	const logo = document.querySelector<HTMLButtonElement>(".robin-logo")!;
-	logo.onclick = () => portrait.showModal();
-	portrait.querySelector<HTMLButtonElement>("[data-close-robin]")!.onclick =
-		() => portrait.close();
-	portrait.addEventListener("click", (event) => {
-		if (event.target === portrait) portrait.close();
-	});
-	if (new URLSearchParams(location.search).get("view") === "robin")
-		portrait.showModal();
-	portrait.addEventListener("close", () => {
-		const url = new URL(location.href);
-		if (url.searchParams.get("view") === "robin") {
-			url.searchParams.delete("view");
-			history.replaceState(history.state, "", url);
-		}
-	});
+	const { portrait, sync } = mountPortrait(() =>
+		setMotion(!html.hasAttribute("data-paused")),
+	);
 	const buttons = document.querySelectorAll<HTMLButtonElement>("[data-motion]");
-	let pausePortrait: ((stop: boolean) => void) | undefined;
 	let pauseViewer: ((stop: boolean) => void) | undefined;
 	function setMotion(stop: boolean) {
 		html.toggleAttribute("data-paused", stop);
@@ -150,17 +142,12 @@ export function mount() {
 				.setAttribute("href", stop ? "#play" : "#pause");
 		}
 		pauseViewer?.(stop);
-		pausePortrait?.(stop);
+		sync(stop);
 	}
 	for (const button of buttons)
 		button.onclick = () => setMotion(!html.hasAttribute("data-paused"));
 	reduced.addEventListener("change", () => setMotion(reduced.matches));
 	setMotion(reduced.matches);
-	import("./portrait")
-		.then(async ({ startPortrait }) => {
-			pausePortrait = await startPortrait(portrait, logo);
-		})
-		.catch((error) => console.warn("Using the original portrait", error));
 	if (!document.querySelector("[data-model]")) return;
 	const { fields, choices, select } = mountHome();
 	import("./viewer")

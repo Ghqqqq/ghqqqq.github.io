@@ -603,7 +603,7 @@ html[data-atlas-intro] .survey-frame span {
 	grid-row: 1;
 	align-self: end;
 	justify-self: start;
-	width: min(385px, calc(100% - 300px));
+	width: min(385px, calc(100% - 365px));
 	margin: 0 0 0.4rem 30px;
 	align-items: center;
 	gap: 1rem;
@@ -716,7 +716,7 @@ html[data-atlas-intro] .survey-frame span {
 }
 @media (min-width: 861px) and (max-width: 1180px) {
 	.trail-control {
-		width: calc(100% - 243px);
+		width: calc(100% - 339px);
 		margin-left: 20px;
 	}
 	.trail-control output,
@@ -728,6 +728,82 @@ html[data-atlas-intro] .survey-frame span {
 	}
 	.field-pin-count {
 		font-size: 9px;
+	}
+}
+.atlas-weather {
+	display: flex;
+	align-items: center;
+	position: relative;
+	height: 40px;
+	margin-right: 12px;
+	margin-left: 6px;
+	color: #f5ff65;
+}
+.atlas-weather select {
+	appearance: none;
+	border: 0;
+	border-radius: 0;
+	color: inherit;
+	background: transparent;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+	height: 100%;
+	width: 94px;
+	padding: 0 14px 0 26px;
+}
+.atlas-weather select option {
+	background: #132dbb;
+	color: #fff;
+}
+.atlas-weather select:focus-visible {
+	outline: 2px solid #f5ff65;
+	outline-offset: 1px;
+}
+.atlas-weather svg {
+	position: absolute;
+	pointer-events: none;
+}
+.atlas-weather svg:last-child {
+	right: 0;
+}
+.atlas-weather g {
+	display: none;
+}
+.atlas-experience[data-sky="clouds"] [data-icon="clouds"],
+.atlas-experience[data-sky="rain"] [data-icon="rain"],
+.atlas-experience[data-sky="snow"] [data-icon="snow"],
+.atlas-experience[data-sky="mist"] [data-icon="mist"],
+.atlas-experience[data-sky="clear"] [data-icon="clear"] {
+	display: block;
+}
+.atlas-experience[data-surface="contours"] .atlas-weather {
+	color: #c2cff8;
+}
+.atlas-weather:has(:disabled) {
+	opacity: 0.4;
+}
+.atlas-weather select:disabled {
+	cursor: default;
+}
+@media (max-width: 860px) {
+	.atlas-weather {
+		height: 44px;
+		margin: 0 0 0 4px;
+	}
+	.atlas-weather select {
+		width: 86px;
+		font-size: 12px;
+		padding-left: 23px;
+	}
+}
+@media (min-width: 861px) and (max-width: 930px) {
+	.atlas-opening .atlas-surface-controls--overview button {
+		padding-inline: 6px;
+	}
+	.trail-control {
+		width: calc(100% - 313px);
+		margin-left: 16px;
 	}
 }
 @media (max-width: 860px) {
