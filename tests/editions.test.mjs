@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { otherEdition } from "../src/components/editions.ts";
+import { editionPath, otherEdition } from "../src/components/editions.ts";
 import { fields } from "../src/components/atlas/atlas-data.ts";
 import {
 	sectionFaces,
@@ -26,10 +26,14 @@ test("only the neutral homepage uses the saved edition and legacy bookmarks", as
 	);
 	assert.ok(preference);
 	assert.ok(home.indexOf(preference) < home.indexOf("<body"));
-	for (const path of ["kinetic/", "atlas/"])
+	for (const path of ["kinetic/", "atlas/","paper/"])
 		assert.ok(!(await built(path)).includes(preference));
 	for (const [choice, hash, search, expected] of [
 		[null, "", "", null],
+		["paper", "", "", "/paper/"],
+		["paper", "#experience", "?ref=cv", "/paper/?ref=cv#experience"],
+		["paper", "", "?view=assembly", null],
+		["paper", "#paper-ideatrail", "", "/atlas/#paper-ideatrail"],
 		["kinetic", "#research", "", null],
 		["atlas", "#awards", "?ref=cv", "/atlas/?ref=cv#awards"],
 		["atlas", "", "?view=assembly", null],
@@ -64,6 +68,35 @@ test("only the neutral homepage uses the saved edition and legacy bookmarks", as
 		});
 		assert.equal(route, expected);
 	}
+});
+
+test("all editions offer the other two without JavaScript and preserve catalogue context",async()=>{
+	for(const [edition, path] of [["kinetic","kinetic/"],["atlas","atlas/"],["paper","paper/"]]){
+		const html=await built(path);
+		assert.ok(html.includes(`data-edition-menu="${edition}"`));
+		for(const to of ["kinetic","atlas","paper"]){
+			if(to===edition)continue;
+			assert.ok(html.includes(`href="/${to}/" data-switch-edition="${to}"`));
+		}
+	}
+	for (const [path, hash, paper] of [
+		["/kinetic/","#experience","/paper/#experience"],
+		["/atlas/","#practice","/paper/#experience"],
+		["/atlas/","#profile","/paper/#about"],
+		["/atlas/","#paper-example","/paper/publications/example/"],
+		["/atlas/","#index","/paper/publications/"],
+		["/projects/","","/paper/#projects"],
+		["/kinetic/projects/block/","#overview","/paper/projects/block/"],
+		["/publications/","#publications-2025","/paper/publications/#year-2025"],
+		["/kinetic/publications/","#year-2025","/paper/publications/#year-2025"],
+		["/publications/example/","","/paper/publications/example/"],
+		["/kinetic/publications/example/","","/paper/publications/example/"],
+	])assert.equal(editionPath("paper",path,hash),paper);
+	assert.equal(editionPath("atlas","/paper/","#experience"),"/atlas/#practice");
+	assert.equal(editionPath("kinetic","/paper/","#projects"),"/kinetic/projects/");
+	assert.equal(editionPath("atlas","/paper/publications/","#ref-example"),"/publications/example/");
+	const paper=await built("paper/");
+	for (const {id} of fields)assert.ok(paper.includes(`id="field-${id}"`));
 });
 
 test("switches preserve research directions, notebooks, year indices and article identifiers", async () => {

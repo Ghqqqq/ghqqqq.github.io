@@ -1,0 +1,42 @@
+---
+import { Image } from "astro:assets";
+import { getCollection } from "astro:content";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import Icon from "../../../components/Icon.astro";
+import Paper from "../../../layouts/Paper.astro";
+
+export const getStaticPaths = (async () => {
+	const projects = await getCollection("projects");
+	return projects.map((project) => ({
+		params: { project: project.id },
+		props: { project },
+	}));
+}) satisfies GetStaticPaths;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const {
+	project: { id, data },
+} = Astro.props;
+const manual = `/projects/${id}/`;
+---
+<Paper archive article={{id,title:data.title,kind:"projects"}}>
+	<article class="paper-record project-record">
+		<a class="back-to" href={"/paper/#project-"+id}>&larr; Projects</a>
+		<div class="section-line">
+			<time>{data.date.getUTCFullYear()}</time>
+			<span class="section-rule"></span>
+			<span>{data.status.label}</span>
+		</div>
+		<h1>{data.title}</h1>
+		<p class="abstract">{data.summary}</p>
+		<nav class="resources" aria-label="Project resources">
+			{data.links.slice(0,3).map(link=><a href={link.href}>{link.label}</a>)}
+			<a class="browse" href={manual}>Full project <Icon type="lucide" name="arrow-up-right"/></a>
+		</nav>
+		{data.image && <figure>
+			<a href={data.image.src} aria-label={"Open full-size image of "+data.title}>
+				<Image src={data.image} widths={[440,900,1550]} sizes="(max-width:840px) 92vw, 775px" loading="eager" alt={data.thumbnailCaption??data.description}/>
+			</a>
+			<figcaption>{data.title} · {data.tagline}</figcaption>
+		</figure>}
+	</article>
+</Paper>

@@ -38,6 +38,8 @@ const home = section ? "/kinetic/" : "";
 				try { saved = localStorage.getItem("homepage-edition"); } catch {}
 				if (bookmark || (saved === "atlas" && !query.has("view")))
 					location.replace("/atlas/" + location.search + location.hash);
+				else if (saved === "paper" && !query.has("view"))
+					location.replace("/paper/" + location.search + location.hash);
 			})();
 		</script>}
 		<title>{pageTitle}</title>

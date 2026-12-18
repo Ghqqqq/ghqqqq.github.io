@@ -1,0 +1,52 @@
+---
+import { getEntry, render } from "astro:content";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import Authors from "../../../components/kinetic/Authors.astro";
+import { bibliography } from "../../../components/paper/bibliography";
+import Citation from "../../../components/paper/Citation.astro";
+import Imprint from "../../../components/paper/Imprint.astro";
+import Paper from "../../../layouts/Paper.astro";
+
+export const getStaticPaths = (async () => {
+	const papers = await bibliography();
+	return papers.map((paper) => ({
+		params: { publication: paper.id },
+		props: {
+			paper,
+			source: papers.find((p) => p.id === paper.data.lineage?.sourceId),
+			derived: papers.filter((p) => p.data.lineage?.sourceId === paper.id),
+		},
+	}));
+}) satisfies GetStaticPaths;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { paper, source, derived } = Astro.props;
+const { id, data, print, number, pdf, scholar } = paper;
+const { Content } = await render((await getEntry("publications", id))!);
+---
+<Paper archive article={{id,title:data.title}}>
+	<article class="paper-record">
+		<a class="back-to" href={"/paper/publications/#ref-"+id}>&larr; All publications</a>
+		<div class="section-line">
+			<span>[{number}] &ensp; {data.year}</span>
+			<span class="section-rule"></span>
+			<Imprint code={print}/>
+		</div>
+		<h1>{data.title}</h1>
+		<Authors names={data.authors}/>
+		<p class="venue">{data.venue}</p>
+		<div class="resources">
+			{pdf && <a href={pdf}>PDF</a>}
+			{data.link ? <a href={data.link}>{pdf?"arXiv":"Read paper"}</a> :
+				<a href={scholar}>Search Google Scholar</a>}
+			<Citation paper={paper}/>
+		</div>
+		<div class="abstract">{paper.body?.trim()?<Content/>:<p>{data.description}</p>}</div>
+		{source&&<aside><h2>Idea lineage</h2>
+			<p>{data.lineage?.text}</p>
+			<a href={`/paper/publications/${source.id}/`}>[{source.number}] {source.data.title}</a>
+		</aside>}
+		{derived.length>0&&<aside><h2>Subsequent work</h2>
+			{derived.map(p=><a href={`/paper/publications/${p.id}/`}>[{p.number}] {p.data.title}</a>)}
+		</aside>}
+	</article>
+</Paper>

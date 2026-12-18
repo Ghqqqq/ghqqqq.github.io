@@ -1,36 +1,46 @@
 ---
-import { type Edition, otherEdition } from "./editions";
+import { type Edition, editionPath, editions } from "./editions";
+import Icon from "./Icon.astro";
+import Imprint from "./paper/Imprint.astro";
 
 interface Props {
 	from: Edition;
 	reader?: boolean;
 }
-const { from, reader } = Astro.props;
-const target = from === "atlas" ? "kinetic" : "atlas";
-const name = target === "atlas" ? "Atlas" : "Kinetic";
-const label =
-	target === "atlas"
-		? "Switch to Atlas, the mountain edition"
-		: "Switch to Kinetic, the instrument edition";
+const { from, reader = false } = Astro.props;
+const symbols = {
+	paper: "book-open",
+	kinetic: "orbit",
+	atlas: "mountain",
+} as const;
+const names = Object.keys(editions) as Edition[];
 ---
 
-<a href={otherEdition(from, Astro.url.pathname)}
-	data-switch-edition={target}
-	class:list={["edition-switch", reader && "reader-switch"]}
-	title={label} aria-label={label}>
-	<svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" aria-hidden="true">
-		{target === "atlas" ?
-			<><path d="m1.5 18 6-10 3 4.5L15 4l7.5 14zM7.5 18l3-5.5M12.6 8.5l2.2 1.2 2.3-1.6"/><path d="M4.5 21h15" opacity=".6"/></> :
-			<><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="11" ry="4.8" transform="rotate(-33 12 12)"/><ellipse cx="12" cy="12" rx="4" ry="9.5" transform="rotate(-33 12 12)"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></>}
-	</svg>
-	<span>{name}</span>
-</a>
+<details class:list={["editions",reader && "reader-switch"]} data-edition-menu={from}>
+	<summary title="Choose edition" aria-label={`Choose edition: ${editions[from]}`}>
+		{from==="paper" ? <Imprint code="16j7-12mv"/> : <Icon type="lucide" name={symbols[from]} aria-hidden="true"/>}
+		<span>{editions[from]}</span>
+		<Icon type="lucide" name="chevron-down" aria-hidden="true"/>
+	</summary>
+	<div class="edition-list" role="group" aria-label="Editions">
+		{names.map(id=>id===from ?
+			<span aria-current="page">
+				<Icon type="lucide" name={symbols[id]} aria-hidden="true"/>{editions[id]}
+				<Icon type="lucide" name="check" aria-hidden="true"/>
+			</span> :
+			<a href={editionPath(id,Astro.url.pathname)} data-switch-edition={id}>
+				<Icon type="lucide" name={symbols[id]} aria-hidden="true"/>{editions[id]}
+			</a>
+		)}
+	</div>
+</details>
 
 <script>
-	import { otherEdition } from "./editions";
+	import { editionPath,type Edition } from "./editions";
 	import { installBridge } from "./edition-bridge";
 	const plate = document.querySelector<HTMLElement>("[data-bridge]");
 	const bridge = plate && installBridge(plate);
+	const menus = document.querySelectorAll<HTMLDetailsElement>("[data-edition-menu]");
 	function currentAnchor() {
 		const reader = document.querySelector<HTMLDialogElement>("[data-atlas-reader]");
 		if (reader?.open) {
@@ -38,6 +48,10 @@ const label =
 			if (paper) return "#paper-" + paper;
 		}
 		const atlas = document.querySelector<HTMLElement>("[data-atlas-experience]");
+		if (document.documentElement.dataset.edition === "paper") {
+			const direction = document.querySelector<HTMLElement>("[data-direction-link][aria-current]");
+			return direction ? "#field-" + direction.dataset.directionLink : location.hash;
+		}
 		if (!atlas && !document.querySelector("[data-model]")) return location.hash;
 		const chapters = document.querySelectorAll<HTMLElement>("#research, #journey, #profile, #practice, #about, #experience, #awards, #service");
 		let active = "";
@@ -53,52 +67,154 @@ const label =
 		return active ? "#" + active : "";
 	}
 
-	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-switch-edition]")) {
-		const to = link.dataset.switchEdition!;
-		const update = () => {
-			link.href = otherEdition(to === "atlas" ? "kinetic" : "atlas",location.pathname,currentAnchor());
-		};
-		link.addEventListener("pointerenter", update);
-		link.addEventListener("focus", update);
-		link.addEventListener("contextmenu", update);
-		link.addEventListener("click", (e) => {
+	for(const menu of menus) {
+		const summary=menu.querySelector("summary")!;
+		const links=menu.querySelectorAll<HTMLAnchorElement>("[data-switch-edition]");
+		function update(){
+			const hash=currentAnchor();
+			for (const link of links) link.href=editionPath(link.dataset.switchEdition as Edition,location.pathname,hash);
+		}
+		summary.addEventListener("click",()=>{
+			if(menu.open)return;
+			document.querySelector<HTMLButtonElement>('.mobile-nav-toggle[aria-expanded="true"]')?.click();
 			update();
-			if (e.defaultPrevented || e.button || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-			try {
-				localStorage.setItem("homepage-edition", to);
-			} catch {
-				// Explicit edition routes work without browser storage.
-			}
-			bridge?.(e,link);
 		});
+		menu.addEventListener("keydown",event=>{
+			if(event.key==="Escape"&&menu.open){
+				event.preventDefault();
+				event.stopPropagation();
+				menu.open=false;
+				summary.focus({preventScroll:true});
+			}
+		});
+		menu.addEventListener("focusout",event=>{
+			if(event.relatedTarget&&!menu.contains(event.relatedTarget as Node))menu.open=false;
+		});
+		for(const link of links){
+			link.addEventListener("pointerenter",update);
+			link.addEventListener("focus",update);
+			link.addEventListener("contextmenu",update);
+			link.addEventListener("click",event=>{
+				update();
+				if(event.defaultPrevented||event.button||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+				const to=link.dataset.switchEdition!;
+				try {
+					localStorage.setItem("homepage-edition",to);
+				} catch {
+					// Navigation works even when browser storage is unavailable.
+				}
+				menu.open=false;
+				if(to!=="paper")bridge?.(event,link);
+			});
+		}
 	}
+	document.addEventListener("click",event=>{
+		for(const menu of menus)if(!menu.contains(event.target as Node))menu.open=false;
+	});
+	window.addEventListener("pagehide",()=>{for(const menu of menus)menu.open=false;});
 </script>
 
 <style>
-	a.edition-switch {
-		position: relative;
-		display: inline-flex;
-		flex-shrink: 0;
-		justify-content: center;
-		align-items: center;
-		gap: 8px;
-		min-width: 34px;
-		min-height: 38px;
-		padding: 0 3px;
-		color: inherit;
-		text-decoration: none;
-		font: 500 13px / 1.2 var(--font-sans, Geist), sans-serif;
-		transition: color 180ms ease;
+	.editions {
+		position:relative;
+		flex:none;
+		border:0;
+		min-width:0;
+		--menu-bg:var(--sheet,var(--paper,var(--page-bg,#fff)));
+		--menu-ink:var(--ink,var(--text-primary,#202124));
+		--menu-accent:var(--link,var(--red,var(--primary,#174ea6)));
+		--menu-line:var(--rule,var(--border-color,#ddd));
 	}
-	.edition-switch svg {width: 21px;height: 21px;stroke-width: 1.45;}
-	.edition-switch::after {display: none;}
-	a.edition-switch:hover, a.edition-switch:focus-visible {color: var(--red, var(--primary));}
-	:global(html[data-home-hero="visible"]) :global(.site-nav) .edition-switch:is(:hover,:focus-visible) {color: #f5ff65;}
-	.reader-switch span {display: none;}
-	@media(max-width: 960px) {
-		.edition-switch span {display: none;}
+	.editions summary {
+		display:flex;
+		align-items:center;
+		justify-content:center;
+		gap:7px;
+		padding:0;
+		color:inherit;
+		cursor:pointer;
+		list-style:none;
+		min-height:40px;
+		font:500 13px/1.2 var(--font-sans, Geist),sans-serif;
+		white-space:nowrap;
+		border:none;
 	}
-	@media (max-width: 620px) {
-		a.edition-switch { min-width: 32px; padding-inline: 0; }
+	.editions summary::-webkit-details-marker {display:none}
+	.editions summary :global(svg) {display:block;flex:none;width:20px;height:20px}
+	.editions summary :global(svg:last-child){width:14px;height:14px;transition:transform .18s}
+	.editions[open] summary :global(svg:last-child) {transform:rotate(180deg)}
+	.editions summary:hover,.editions[open] summary {color:var(--menu-accent)}
+	.editions :is(summary,a):focus-visible {outline:2px solid currentColor;outline-offset:2px}
+	.edition-list {
+		position:absolute;
+		z-index:12;
+		top:calc(100% + 5px);
+		right:0;
+		min-width:178px;
+		background:var(--menu-bg);
+		color:var(--menu-ink);
+		border:1px solid var(--menu-line);
+		border-radius:5px;
+		padding:5px;
+		box-shadow:0 7px 22px rgb(12 20 30/.12);
+		font:450 14px/1.25 var(--font-sans,Geist),sans-serif;
+		letter-spacing:0;
+		text-transform:none;
 	}
+	.edition-list :is(a,span) {
+		display:flex;
+		align-items:center;
+		gap:11px;
+		padding:0 12px;
+		min-height:40px;
+		color:inherit;
+		background:none;
+		text-decoration:none;
+		border:none;
+		border-radius:3px;
+	}
+	.edition-list a::after{display:none}
+	.edition-list a:hover,.edition-list a:focus-visible{
+		color:var(--menu-accent);
+		background:color-mix(in srgb,currentColor 7%,transparent);
+	}
+	.edition-list [aria-current]{color:var(--menu-accent)}
+	.edition-list :global(svg){display:block;width:17px;height:17px;flex:none}
+	.edition-list :global(svg+svg){margin-left:auto;width:15px}
+	.reader-switch .edition-list,[data-edition-menu="paper"] .edition-list{
+		right:auto;
+		left:-8px;
+	}
+	.reader-switch {
+		--menu-ink:#17202f;
+		--menu-line:#d8d9db;
+		--menu-bg:#fcfaf5;
+		--menu-accent:#1839cb;
+	}
+	:global(html[data-theme="dark"]) .editions[data-edition-menu="atlas"]:not(.reader-switch) {
+		--menu-accent:#a6bfff;
+	}
+	:global(html[data-home-hero="visible"] .site-nav) .editions[data-edition-menu="atlas"]:not(.reader-switch) {
+		--menu-bg:#112bb7;
+		--menu-ink:#fff;
+		--menu-line:#ffffff4a;
+		--menu-accent:#f5ff65;
+	}
+	[data-edition-menu="paper"] summary span {
+		font:530 21px/1.1 var(--font-display);
+		color:var(--ink);
+	}
+	[data-edition-menu="paper"] summary :global(.imprint) {width:27px;height:27px;color:var(--red);stroke-width:1.4}
+	.reader-switch summary span{display:none}
+	@media (max-width:960px) {
+		.editions:not([data-edition-menu="paper"]) summary{gap:2px;min-width:36px}
+		.editions:not([data-edition-menu="paper"]) summary span{display:none}
+		.edition-list :is(a,span){min-height:44px}
+	}
+	@media(max-width:575px){
+		[data-edition-menu="paper"] summary{gap:4px}
+		[data-edition-menu="paper"] summary span{font-size:18px}
+		[data-edition-menu="paper"] summary :global(.imprint){width:23px;height:23px}
+	}
+	@media(prefers-reduced-motion:reduce){.editions summary :global(svg){transition:none}}
 </style>

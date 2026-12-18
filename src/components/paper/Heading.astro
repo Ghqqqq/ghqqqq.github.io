@@ -1,0 +1,13 @@
+---
+interface Props {
+	n: number;
+	title: string;
+	id: string;
+}
+const { n, title, id } = Astro.props;
+---
+<div class="section-line">
+	<h2 id={id}><a href={"#" + id} aria-label={"Link to " + title} class="section-number">&sect; {n}</a>{title}</h2>
+	<span class="section-rule" aria-hidden="true"></span>
+	<slot/>
+</div>

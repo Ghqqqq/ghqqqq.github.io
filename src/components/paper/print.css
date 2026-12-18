@@ -1,0 +1,218 @@
+@page {
+	size: A4;
+	margin: 14mm 16mm 16mm;
+	@bottom-left {
+		content: "Hengquan Guo";
+		font:
+			9pt "Source Serif 4 Variable",
+			serif;
+		color: #555;
+	}
+	@bottom-right {
+		content: counter(page) "  /  " counter(pages);
+		font:
+			8pt GeistMono,
+			monospace;
+		color: #555;
+	}
+}
+@media print {
+	:root,
+	:root[data-theme="dark"] {
+		color-scheme: light;
+		--paper: white;
+		--ink: #101010;
+		--dim: #313131;
+		--muted: #454545;
+		--rule: #aaa;
+		--red: #711515;
+		--link: #17365a;
+		--column: 23mm;
+		--gap: 3mm;
+		font-size: 10pt;
+		line-height: 1.34;
+	}
+	body {
+		width: 100%;
+		margin: 0;
+	}
+	.mast,
+	.colophon,
+	.section-number,
+	.equation,
+	.browse,
+	.archive-tools,
+	.subset,
+	.resources,
+	.more,
+	.source-note,
+	.imprint,
+	.lineage > svg,
+	.back-to,
+	.interests {
+		display: none !important;
+	}
+	.profile,
+	.biography {
+		display: block;
+		margin: 0;
+	}
+	h1 {
+		font-size: 26pt;
+	}
+	h2 {
+		font-size: 15pt;
+	}
+	h3 {
+		font-size: 10.5pt;
+		line-height: 1.24;
+	}
+	.biography {
+		font-size: 10pt;
+		line-height: 1.42;
+		margin-block: 3mm;
+	}
+	.contact {
+		font-size: 9pt;
+		gap: 3mm 6mm;
+		margin-top: 0;
+	}
+	.contact svg {
+		display: none;
+	}
+	.contact a:first-child {
+		flex-basis: auto;
+	}
+	.contact a .email {
+		display: none;
+	}
+	.contact a .print-email {
+		display: inline;
+	}
+	main > section + section {
+		margin-top: 5mm;
+	}
+	.section-line,
+	.bibliography .section-line {
+		display: flex;
+		break-after: avoid;
+		min-height: 0;
+		gap: 4mm;
+		margin-bottom: 2mm;
+	}
+	.section-rule,
+	.bibliography .section-rule {
+		display: block;
+	}
+	.biography a {
+		text-decoration: none;
+		color: #222;
+	}
+	.work,
+	body .work[hidden] {
+		display: grid !important;
+		grid-template-columns: var(--column) minmax(0, 1fr) 8mm;
+		gap: var(--gap);
+		padding: 1.1mm 0;
+	}
+	.work,
+	.entry,
+	.paper-record aside,
+	.archive-head {
+		break-inside: avoid;
+	}
+	.work-main,
+	.reference {
+		grid-area: auto;
+	}
+	.work-meta {
+		display: grid;
+		gap: 0;
+	}
+	.work-meta time,
+	.entry > time,
+	.entry > small,
+	.reference span,
+	.work-meta span,
+	.work-meta .track {
+		font-size: 8.5pt;
+		line-height: 1.28;
+	}
+	.work-main .byline,
+	.entry p,
+	.entry h3 span,
+	.records li div span,
+	.lineage {
+		font-size: 9pt;
+		line-height: 1.29;
+		margin-top: 0.6mm;
+	}
+	.work-main .byline span {
+		display: inline;
+		margin-left: 2mm;
+	}
+	.reference {
+		min-height: 0;
+		align-self: start;
+	}
+	.work-title {
+		background: none;
+	}
+	.entry,
+	.records .entry {
+		grid-template-columns: var(--column) minmax(0, 1fr);
+		gap: var(--gap);
+		margin-top: 1.5mm;
+		font-size: 9.5pt;
+		line-height: 1.29;
+	}
+	.post {
+		grid-template-columns: 33mm minmax(0, 1fr);
+	}
+	.archive-head,
+	.paper-record {
+		margin: 0 0 4mm;
+	}
+	.paper-record h1 {
+		font-size: 22pt;
+	}
+	.paper-record .abstract {
+		max-width: none;
+	}
+	.project-record figure {
+		break-inside: avoid;
+	}
+	.project-record figure img {
+		max-height: 162mm;
+		object-fit: contain;
+	}
+	body:not(.archive) .bibliography + section {
+		break-before: page;
+		margin-top: 0;
+	}
+	body:not(.archive) .entry {
+		margin-top: 3.2mm;
+	}
+	body:not(.archive) .practice,
+	body:not(.archive) .practice ~ section {
+		margin-top: 7mm;
+	}
+	.post p,
+	.project p,
+	.records .entry,
+	.records li div span {
+		font-size: 10pt;
+		line-height: 1.4;
+	}
+	body.archive .work {
+		padding-block: 3.15mm;
+	}
+	body.archive .work h3 {
+		font-size: 11pt;
+	}
+	body.archive .byline {
+		font-size: 9.75pt;
+		line-height: 1.39;
+		margin-top: 1.4mm;
+	}
+}

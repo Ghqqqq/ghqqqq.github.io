@@ -48,6 +48,7 @@ const renderData = iconToSVG(iconData, {
 	height: attributes.height || 24,
 	width: attributes.width || 24,
 });
+attributes.viewBox ??= renderData.attributes.viewBox;
 
 const body = replaceIDs(renderData.body);
 

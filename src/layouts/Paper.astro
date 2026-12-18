@@ -1,0 +1,75 @@
+---
+import EditionSwitch from "../components/EditionSwitch.astro";
+import Icon from "../components/Icon.astro";
+import "../components/paper/paper.css";
+import "../components/paper/print.css";
+
+interface Props {
+	archive?: boolean;
+	article?: { id: string; title: string; kind?: "projects" };
+}
+const { archive = false, article } = Astro.props;
+const title = article
+	? `${article.title} · Hengquan Guo`
+	: archive
+		? "Publications · Hengquan Guo"
+		: "Hengquan Guo · ShanghaiTech University";
+const home = archive ? "/paper/" : "";
+const canonical = article
+	? `/${article.kind ?? "publications"}/${article.id}/`
+	: archive
+		? "/publications/"
+		: "/";
+const printLabel = article
+	? article.kind === "projects"
+		? "Print project"
+		: "Print paper record"
+	: archive
+		? "Print bibliography"
+		: "Print CV";
+---
+<!doctype html>
+<html lang="en" data-edition="paper" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1"/>
+		<meta name="description" content="Hengquan Guo, PhD student at ShanghaiTech University. Reinforcement learning, bandits and agentic language models." />
+		<link rel="canonical" href={new URL(canonical,Astro.site)}/>
+		<link rel="icon" href="/favicon-bird.png"/>
+		<link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin/>
+		<title>{title}</title>
+		<script is:inline>
+			try {
+				if (localStorage.getItem("paper-theme")==="dark")document.documentElement.dataset.theme="dark";
+			} catch {}
+		</script>
+		<noscript><style>.tools-row{display:none}</style></noscript>
+	</head>
+	<body id="top" class:list={[{archive}]}>
+		<header class="mast">
+			<EditionSwitch from="paper"/>
+			<nav class="contents" aria-label="Main">
+				{archive ? <a href="/paper/">Home</a> : <a href="#publications">Publications</a>}
+				<a href={home+"#projects"}>Projects</a>
+				<a href={home+"#experience"}>Experience</a>
+			</nav>
+			<div class="tools-row">
+				<button type="button" data-print-page hidden title={printLabel} aria-label={printLabel}>
+					<Icon type="lucide" name="printer"/>
+				</button>
+				<button type="button" data-theme-switch hidden title="Dark mode" aria-label="Dark mode" aria-pressed="false">
+					<Icon type="lucide" name="moon"/><Icon type="lucide" name="sun"/>
+				</button>
+			</div>
+		</header>
+		<main><slot /></main>
+		<footer class="colophon">
+			<span>&copy; {new Date().getFullYear()} Hengquan Guo. Powered by <a href="https://openai.com/codex/">Codex</a> &amp; <a href="https://claude.com/claude-code">Claude Code</a>.</span>
+			<a href="#top" class="to-top" aria-label="Back to top" title="Back to top"><Icon type="lucide" name="arrow-up"/></a>
+		</footer>
+		<script>
+			import { enhancePaper } from "../components/paper/interactions";
+			enhancePaper();
+		</script>
+	</body>
+</html>

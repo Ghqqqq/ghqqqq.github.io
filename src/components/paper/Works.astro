@@ -1,0 +1,69 @@
+---
+import { fields } from "../atlas/atlas-data";
+import Icon from "../Icon.astro";
+import Authors from "../kinetic/Authors.astro";
+import type { Entry } from "./bibliography";
+import Citation from "./Citation.astro";
+import Imprint from "./Imprint.astro";
+
+interface Props {
+	papers: Entry[];
+	archive?: boolean;
+}
+const { papers, archive = false } = Astro.props;
+const items = archive ? papers : papers.filter((p) => p.data.selected);
+---
+<div data-works>
+	{archive && <div class="archive-tools" hidden>
+		<label class="query"><Icon type="lucide" name="search"/>
+			<input type="search" data-search placeholder="Search papers" aria-label="Search papers by title, author or venue"/>
+		</label>
+		<select aria-label="Year" data-year>
+			<option value="">All years</option>
+			{[...new Set(items.map(p=>p.data.year))].map(year=><option value={year}>{year}</option>)}
+		</select>
+	</div>}
+	<div class="subset" hidden>
+		<span role="status" data-match-count></span>
+		<button type="button" data-clear title="Clear filters" aria-label="Clear filters"><Icon type="lucide" name="x"/></button>
+	</div>
+	<ol class="works" reversed>
+		{items.map((paper,index)=>{
+			const {id,data,number,venue,pdf,track,print} = paper;
+			const source = data.lineage && papers.find(p=>p.id===data.lineage?.sourceId);
+			const topic = fields.find(f=>f.category===data.homepageCategory);
+			return <li value={number} id={"ref-"+id} class="work" data-topic={topic?.id} data-year-number={data.year} tabindex="-1">
+				<div class="work-meta">
+					<time id={archive&&items[index-1]?.data.year!==data.year?"year-"+data.year:undefined} datetime={String(data.year)}>{data.year}</time>
+					<span title={data.venue}>{venue}</span>
+					{track && <span class="track" title={track}>{track==="Applied Data Science Track"?"ADS Track":track}</span>}
+				</div>
+				<div class="work-main">
+					<h3><a class="work-title" href={`/paper/publications/${id}/`}>{data.title}</a></h3>
+					<Authors names={data.authors}/>
+					{source && <div class="lineage">
+						<Icon type="lucide" name="corner-down-right"/>
+						<span>Builds on</span>
+						<a href={(archive||source.data.selected?"":"/paper/publications/")+"#ref-"+source.id} class="cross-ref">
+							[{source.number}] {data.lineage?.sourceTitle ?? source.data.title}
+							<span class="source-note" aria-hidden="true">
+								<strong>{source.data.title}</strong>
+								<span>{source.data.authors}</span>
+								<em>{source.venue} {source.data.year}</em>
+							</span>
+						</a>
+					</div>}
+					<div class="resources">
+						{pdf && <a href={pdf} target="_blank" rel="noopener noreferrer">PDF</a>}
+						{data.link && <a href={data.link} target="_blank" rel="noopener noreferrer">{pdf?"arXiv":"Paper"}</a>}
+						{!data.link && data.status!=="submitted" && <a href={paper.scholar} target="_blank" rel="noopener noreferrer" title="Search Google Scholar">Scholar</a>}
+						<Citation paper={paper}/>
+					</div>
+				</div>
+				<a class="reference" href={"#ref-"+id} title={"Reference " + number} aria-label={"Reference " + number}>
+					<Imprint code={print}/><span>[{number}]</span>
+				</a>
+			</li>;
+		})}
+	</ol>
+</div>

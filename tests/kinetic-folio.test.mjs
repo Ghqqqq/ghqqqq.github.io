@@ -109,6 +109,11 @@ test("the Kinetic edition keeps the full collection and only crosses editions on
 			/<a\s[^>]*?href="([^"]+)"[^>]*>/g,
 		)) {
 			if (tag.includes('data-switch-edition="atlas"')) continue;
+			if (tag.includes('data-switch-edition="paper"')) {
+				const paper = slug === "/projects/" ? "/paper/#projects" : "/paper" + slug;
+				assert.equal(href,paper,path);
+				continue;
+			}
 			const url = new URL(href, `https://local.test${path}`);
 			if (
 				url.origin !== "https://local.test" ||

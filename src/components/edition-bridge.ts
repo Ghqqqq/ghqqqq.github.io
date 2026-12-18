@@ -119,7 +119,9 @@ export function installBridge(plate: HTMLElement) {
 		if (event.persisted) clear();
 	});
 	const link = document.querySelector<HTMLAnchorElement>(
-		"[data-switch-edition]",
+		instrument
+			? '[data-switch-edition="atlas"]'
+			: '[data-switch-edition="kinetic"]',
 	);
 	function prefetch() {
 		if (scrollY > 36 || reduced.matches || !link || link.hash) return;

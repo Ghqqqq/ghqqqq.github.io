@@ -1,0 +1,26 @@
+---
+import { decodePrint, printPoint } from "../kinetic/fingerprint";
+
+interface Props {
+	code: string;
+}
+const { code } = Astro.props;
+const stamp = decodePrint(code);
+// The same surface as the Kinetic winding, projected as a miniature plate.
+const lines = Array.from({ length: 5 }, (_, i) => {
+	const trace = [];
+	for (let j = 0; j <= 80; j++) {
+		const t = (Math.PI * j) / 40;
+		const p = printPoint(stamp, t, 2 * Math.PI * (i / 5 + stamp.meridian));
+		trace.push(
+			`${(p.x * 12).toFixed(1)},${((p.y + p.z * 0.25) * 12).toFixed(1)}`,
+		);
+	}
+	return `M${trace.join("L")}Z`;
+});
+---
+<svg class="imprint" aria-hidden="true" viewBox="-24 -24 48 48" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.05">
+	<g transform={`rotate(${stamp.turn * 180 / Math.PI})`}>
+		{lines.map(d => <path d={d} />)}
+	</g>
+</svg>

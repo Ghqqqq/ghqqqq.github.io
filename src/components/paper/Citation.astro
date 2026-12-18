@@ -1,0 +1,19 @@
+---
+import Icon from "../Icon.astro";
+import type { Entry } from "./bibliography";
+
+interface Props {
+	paper: Entry;
+}
+const { paper } = Astro.props;
+---
+<details class="citation">
+	<summary aria-label={"BibTeX for " + paper.data.title}>BibTeX</summary>
+	<div class="bib-body">
+		<pre>{paper.bibtex}</pre>
+		<button type="button" data-copy-bib hidden title="Copy BibTeX" aria-label="Copy BibTeX">
+			<Icon type="lucide" name="copy"/><Icon type="lucide" name="check"/>
+		</button>
+		<span class="visually-hidden" role="status"></span>
+	</div>
+</details>

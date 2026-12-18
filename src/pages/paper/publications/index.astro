@@ -1,0 +1,14 @@
+---
+import { bibliography } from "../../../components/paper/bibliography";
+import Works from "../../../components/paper/Works.astro";
+import Paper from "../../../layouts/Paper.astro";
+
+const papers = await bibliography();
+---
+<Paper archive>
+	<div class="archive-head">
+		<a href="/paper/">Hengquan Guo</a>
+		<h1>Publications<span>.</span></h1>
+	</div>
+	<Works papers={papers} archive/>
+</Paper>
