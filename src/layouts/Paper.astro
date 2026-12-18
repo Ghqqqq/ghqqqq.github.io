@@ -9,6 +9,10 @@ interface Props {
 	article?: { id: string; title: string; kind?: "projects" };
 }
 const { archive = false, article } = Astro.props;
+const root = Astro.url.pathname === "/";
+const description =
+	"Hengquan Guo, PhD student at ShanghaiTech University. Reinforcement learning, bandits and agentic language models.";
+const socialImage = new URL("/img/og.png", Astro.site);
 const title = article
 	? `${article.title} · Hengquan Guo`
 	: archive
@@ -33,7 +37,34 @@ const printLabel = article
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1"/>
-		<meta name="description" content="Hengquan Guo, PhD student at ShanghaiTech University. Reinforcement learning, bandits and agentic language models." />
+		{root && <script is:inline>
+			(() => {
+				const { search, hash } = location;
+				const query = new URLSearchParams(search);
+				// Keep shared scene links independent of the visitor's saved edition.
+				const atlas = /^#(?:paper-|publications-|(?:index|journey|profile|practice|overview|research-interests)$)/.test(hash)
+					|| query.has("surface") || query.has("weather") || query.has("year");
+				const kinetic = ["assembly", "clock", "loupe", "lineage", "robin", "snake"].includes(query.get("view"));
+				let saved;
+				try { saved = localStorage.getItem("homepage-edition"); } catch {}
+				if (atlas) location.replace("/atlas/" + search + hash);
+				else if (kinetic) location.replace("/kinetic/" + search + hash);
+				else if (/^#(?:ref-|project-|projects$|top$)/.test(hash)) return;
+				else if (saved === "atlas") location.replace("/atlas/" + search + hash);
+				else if (saved === "kinetic") location.replace("/kinetic/" + search + (hash === "#publications" ? "#research" : hash));
+			})();
+		</script>}
+		<meta name="description" content={description} />
+		<meta property="og:title" content={archive ? title : "Hengquan Guo"} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={socialImage} />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:type" content="website" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={socialImage} />
+		<link rel="apple-touch-icon" href="/favicon-bird.png" />
 		<link rel="canonical" href={new URL(canonical,Astro.site)}/>
 		<link rel="icon" href="/favicon-bird.png"/>
 		<link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin/>

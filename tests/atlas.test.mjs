@@ -59,7 +59,7 @@ test("map annotations retain accessible paper context and a stable reading posit
 	assert.match(html, /data-reader-position[^>]*aria-label="Publication position"/);
 });
 
-test("the production root serves the reviewed landscape and all academic chapters", async () => {
+test("the Atlas edition serves the reviewed landscape and all academic chapters", async () => {
 	const { html } = await homepage();
 	assert.match(html, /<title>Hengquan Guo<\/title>/);
 	assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
@@ -243,7 +243,7 @@ test("existing section bookmarks resolve to the corresponding new views", () => 
 	assert.equal(resolveAtlasHash("#field%2Dagents"), "field-agents");
 });
 
-test("production does not include private hosting configuration and serves both homepages", async () => {
+test("production excludes private hosting configuration and serves all three homepages", async () => {
 	if (process.env.ATLAS_PRIVATE_PREVIEW !== "1") {
 		await assert.rejects(access(projectFile(".openai/hosting.json")), { code: "ENOENT" });
 	}
@@ -251,7 +251,9 @@ test("production does not include private hosting configuration and serves both 
 	assert.doesNotMatch(atlas, /http-equiv="refresh"/);
 	assert.match(atlas, /data-atlas-world/);
 	const home = await readFile(projectFile("dist/index.html"), "utf8");
-	assert.match(home, /<div class="art" data-model\b/);
+	assert.match(home, /data-edition="paper"/);
+	const kinetic = await readFile(projectFile("dist/kinetic/index.html"), "utf8");
+	assert.match(kinetic, /<div class="art" data-model\b/);
 	assert.doesNotMatch(home, /data-atlas-world|noindex/);
 	const controller = await readFile(projectFile("src/components/atlas/controller.ts"), "utf8");
 	assert.match(controller, /indexLink\.href = "\/atlas\/#index"/);

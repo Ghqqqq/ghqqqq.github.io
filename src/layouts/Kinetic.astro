@@ -30,18 +30,6 @@ const home = section ? "/kinetic/" : "";
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		{Astro.url.pathname === "/" && <script is:inline>
-			(() => {
-				const query = new URLSearchParams(location.search);
-				const bookmark = /^#(?:paper-|field-|publications-|(?:index|journey|profile|practice|overview|publications|research-interests)$)/.test(location.hash) || query.has("surface");
-				let saved;
-				try { saved = localStorage.getItem("homepage-edition"); } catch {}
-				if (bookmark || (saved === "atlas" && !query.has("view")))
-					location.replace("/atlas/" + location.search + location.hash);
-				else if (saved === "paper" && !query.has("view"))
-					location.replace("/paper/" + location.search + location.hash);
-			})();
-		</script>}
 		<title>{pageTitle}</title>
 		<link rel="canonical" href={canonical} />
 		<link rel="apple-touch-icon" href="/favicon-bird.png" />

@@ -30,14 +30,27 @@ test("only the neutral homepage uses the saved edition and legacy bookmarks", as
 		assert.ok(!(await built(path)).includes(preference));
 	for (const [choice, hash, search, expected] of [
 		[null, "", "", null],
-		["paper", "", "", "/paper/"],
-		["paper", "#experience", "?ref=cv", "/paper/?ref=cv#experience"],
-		["paper", "", "?view=assembly", null],
+		["paper", "", "", null],
+		["paper", "#experience", "?ref=cv", null],
+		["unknown", "", "?ref=cv", null],
+		[null, "#publications", "", null],
+		[null, "#field-agents", "", null],
+		["paper", "#field-agents", "", null],
+		["atlas", "#ref-example", "", null],
+		["kinetic", "#projects", "", null],
+		["paper", "", "?view=assembly", "/kinetic/?view=assembly"],
 		["paper", "#paper-ideatrail", "", "/atlas/#paper-ideatrail"],
-		["kinetic", "#research", "", null],
+		["kinetic", "", "", "/kinetic/"],
+		["kinetic", "#research", "?ref=cv", "/kinetic/?ref=cv#research"],
+		["kinetic", "#publications", "?from=lab", "/kinetic/?from=lab#research"],
 		["atlas", "#awards", "?ref=cv", "/atlas/?ref=cv#awards"],
-		["atlas", "", "?view=assembly", null],
-		["atlas", "", "?view=robin", null],
+		["atlas", "", "", "/atlas/"],
+		["atlas", "", "?view=assembly", "/kinetic/?view=assembly"],
+		["atlas", "", "?view=robin", "/kinetic/?view=robin"],
+		[null, "", "?view=snake", "/kinetic/?view=snake"],
+		[null, "", "?view=clock", "/kinetic/?view=clock"],
+		["paper", "", "?weather=snow&year=2024", "/atlas/?weather=snow&year=2024"],
+		["denied", "", "?year=2022", "/atlas/?year=2022"],
 		["kinetic", "", "?surface=contours", "/atlas/?surface=contours"],
 		["kinetic", "#paper-ideatrail", "", "/atlas/#paper-ideatrail"],
 		[
@@ -100,7 +113,7 @@ test("all editions offer the other two without JavaScript and preserve catalogue
 });
 
 test("switches preserve research directions, notebooks, year indices and article identifiers", async () => {
-	const home = await built(),
+	const home = await built("kinetic/"),
 		atlas = await built("atlas/");
 	for (const [kinetic, map] of [
 		["#about", "#profile"],

@@ -12,6 +12,16 @@ const entries = (html) => new Map(Array.from(
 	([, number, id]) => [id, Number(number)],
 ));
 
+test("the default homepage serves the static Paper profile without a redirect or a 3D scene", async () => {
+	const root = await read("");
+	assert.match(root, /data-edition="paper"/);
+	assert.equal(root.match(/<main>[\s\S]+?<\/main>/)?.[0], home.match(/<main>[\s\S]+?<\/main>/)?.[0]);
+	assert.match(root, /href="\/kinetic\/" data-switch-edition="kinetic"/);
+	assert.match(root, /href="\/atlas\/" data-switch-edition="atlas"/);
+	assert.doesNotMatch(root, /http-equiv="refresh"|data-atlas-world|data-model\b|data-bridge=|robin-logo|<canvas/);
+	assert.match(root, /rel="canonical" href="https:\/\/ghqqqq\.github\.io\/"/);
+});
+
 test("Paper is a separate edition with static contact, content, and links to the two existing editions", async () => {
 	assert.match(home, /data-edition="paper"/);
 	assert.match(home, /href="\/kinetic\/"/);
@@ -21,7 +31,6 @@ test("Paper is a separate edition with static contact, content, and links to the
 	assert.match(home, /href="mailto:guohq@shanghaitech.edu.cn"/);
 	assert.doesNotMatch(home, /data-atlas-world|data-model\b|data-bridge=|data-ms-depth|robin-logo|robin-view|profile-bird-original|<canvas/);
 	assert.match(home, /rel="icon" href="\/favicon-bird.png"/);
-	assert.doesNotMatch(await read(""), /data-edition="paper"/);
 	assert.match(home, /data-print-page/);
 	assert.equal([...home.matchAll(/class="section-number"/g)].length, 6);
 });

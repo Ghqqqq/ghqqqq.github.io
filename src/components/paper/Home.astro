@@ -1,0 +1,108 @@
+---
+import { getCollection, getEntry, render } from "astro:content";
+import Paper from "../../layouts/Paper.astro";
+import { fields } from "../atlas/atlas-data";
+import Icon from "../Icon.astro";
+import { projectCatalogue } from "../kinetic/projects";
+import { bibliography } from "./bibliography";
+import Heading from "./Heading.astro";
+import Works from "./Works.astro";
+
+const [about, socials, papers, projects, experience, awards, service] =
+	await Promise.all([
+		getEntry("other", "about"),
+		getCollection("socials"),
+		bibliography(),
+		projectCatalogue(),
+		getCollection("experience"),
+		getCollection("awards"),
+		getCollection("serviceTeaching"),
+	]);
+const { Content } = await render(about!);
+const first = socials.find((item) => item.data.id === 2)!.data.text;
+const email = first.replace(" (at) ", "@");
+const scholar = socials.find((item) => item.data.id === 1)!.data.link!;
+const topics = [
+	"Reinforcement learning & bandits",
+	"Recommendation & bidding",
+	"Agents & LLM alignment",
+];
+const byId = (a: { data: { id: number } }, b: { data: { id: number } }) =>
+	a.data.id - b.data.id;
+---
+<Paper>
+	<section id="about" class="profile">
+		<h1>Hengquan Guo<span>.</span></h1>
+		<div class="biography"><Content/></div>
+		<div class="contact">
+			<a href={"mailto:"+email}>
+				<Icon type="lucide" name="mail" aria-hidden="true"/><span class="email">{first}</span><span class="print-email">{email}</span>
+			</a>
+			<a href={scholar}><Icon type="lucide" name="graduation-cap" aria-hidden="true"/>Google Scholar</a>
+			<a href="https://github.com/Ghqqqq"><Icon type="simple-icons" name="github" aria-hidden="true"/>GitHub</a>
+		</div>
+	</section>
+	<section class="interests" aria-labelledby="research">
+		<Heading n={1} id="research" title="Research interests">
+			<span class="equation" aria-hidden="true">
+				<span>max<sub>π</sub> <i>J</i>(π)</span>
+				<span class="identity"> = max<sub>π</sub> 𝔼<sub>π</sub>[∑<sub>t</sub> γ<sup>t</sup> r<sub>t</sub>]</span>
+			</span>
+		</Heading>
+		<ul class="topics">
+			{fields.map((field,i)=><li>
+				<a id={"field-"+field.id} data-direction-link={field.id} href={"#ref-"+papers.find(p=>p.data.selected&&p.data.homepageCategory===field.category)?.id}>{topics[i]}</a>
+			</li>)}
+		</ul>
+	</section>
+	<section class="bibliography" aria-labelledby="publications">
+		<Heading n={2} id="publications" title="Selected publications">
+			<a href="/paper/publications/" class="browse" aria-label={`All ${papers.length} papers`}>All {papers.length}<span>papers</span><Icon type="lucide" name="arrow-up-right" aria-hidden="true"/></a>
+		</Heading>
+		<Works papers={papers}/>
+		<a class="more" href="/paper/publications/">Full publications <Icon type="lucide" name="arrow-right"/></a>
+	</section>
+	<section aria-labelledby="projects">
+		<Heading n={3} title="Projects" id="projects"/>
+		{projects.map(({project:{id,data}})=>
+			<article class="entry project" id={"project-"+id}>
+				<time>{data.date.getUTCFullYear()}</time>
+				<div>
+					<h3><a class="work-title" href={`/paper/projects/${id}/`}>{data.title}</a></h3>
+					<p>{data.description}</p>
+					<div class="resources">{data.links.slice(0,2).map(link=><a href={link.href}>{link.label}</a>)}</div>
+				</div>
+			</article>
+		)}
+	</section>
+	<section aria-labelledby="experience" class="practice">
+		<Heading n={4} title="Experience" id="experience">
+			<span class="equation" aria-hidden="true"><i>s</i><sub>t</sub> → <i>a</i><sub>t</sub> → <i>s</i><sub>t+1</sub></span>
+		</Heading>
+		{experience.sort(byId).map(({data})=>
+			<article class="entry post">
+				<time>{data.period}</time>
+				<div>
+					<h3>{data.logo==="tencent" ? "Tencent CDG" : data.organization}<span>{data.title}</span></h3>
+					<p>{data.description}</p>
+				</div>
+			</article>
+		)}
+	</section>
+	<section aria-labelledby="awards">
+		<Heading n={5} title="Awards" id="awards"/>
+		<ul class="records">
+			{awards.sort((a,b)=>(b.data.year??Number(b.data.meta?.slice(-4)))-(a.data.year??Number(a.data.meta?.slice(-4)))).map(({data})=>
+				<li class="entry"><time>{data.year??data.meta}</time><div>{data.title}{data.year&&data.meta&&<span>{data.meta}</span>}</div></li>
+			)}
+		</ul>
+	</section>
+	<section aria-labelledby="service">
+		<Heading n={6} title="Service & teaching" id="service"/>
+		<ul class="records">
+			{service.sort(byId).map(({data})=>
+				<li class="entry"><small>{data.kind}</small><div>{data.title}<span>{data.meta}</span></div></li>
+			)}
+		</ul>
+	</section>
+</Paper>
